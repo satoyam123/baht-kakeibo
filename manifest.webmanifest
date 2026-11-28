@@ -3,7 +3,7 @@
   "short_name": "Baht家計簿",
   "description": "タイバーツの家計簿。データはスマホの中だけに保存します。",
   "lang": "ja",
-  "id": "./",
+  "id": "./?app=baht-kakeibo-2",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
