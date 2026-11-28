@@ -132,6 +132,16 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
 .ilist{font-size:13px;background:var(--sf2);border-radius:14px;padding:6px 12px;margin-bottom:8px}
 .ilist div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.ilist div:last-child{border-bottom:0}
 .load{display:grid;place-items:center;min-height:80dvh;color:var(--mut)}
+#pin{z-index:50}#dlg{z-index:70}.toast{z-index:80}
+.pinbox{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));text-align:center}
+.pinx{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px}
+.pinic{width:56px;height:56px;border-radius:18px;background:var(--pri);color:#fff;display:grid;place-items:center;margin-bottom:14px}.pinic svg{width:28px;height:28px}
+.pinbox h3{margin:0 0 6px;font-size:20px}.pinmsg{min-height:2.8em;margin:0 0 12px;color:var(--mut);font-size:13px;max-width:300px}
+.pdots{display:flex;gap:16px;margin-bottom:26px}.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--pri-t)}.pdots i.on{background:var(--pri-t)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;margin-bottom:8px}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--sf);font:500 26px "Inter Tight",sans-serif;color:var(--ink);display:grid;place-items:center}
+.pad button:active{background:var(--sf2)}.pad button svg{width:30px;height:30px;color:var(--pri-t)}
+.pinbox .btn{max-width:320px}
 </style>
 </head>
 <body>
@@ -145,6 +155,7 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
 </nav>
 <div class="wrap" id="wrap"><div class="sheet" id="sheet"></div></div>
 <div class="wrap" id="dlg"><div class="sheet" id="dlgs"></div></div>
+<div class="wrap" id="pin"><div class="pinbox" id="pinb"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 {
@@ -181,7 +192,7 @@ function defaultState(){
 }
 
 let S=null,TX=[];
-const UI={tab:'home',hm:ym(today()),q:'',sm:ym(today()),st:'expense',open:null};
+const UI={tab:'entry',hm:ym(today()),q:'',sm:ym(today()),st:'expense',open:null};
 // ---------- storage ----------
 const LS='baht-kakeibo-v1';
 const ST={mode:'local',col:null,dirty:new Set(),busy:new Set(),timer:0};
@@ -265,7 +276,7 @@ function render(){
   if(!S||!S.setup){$('#tabs').hidden=true;return vSetup()}
   $('#tabs').hidden=false;
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===UI.tab));
-  ({home:vHome,hist:vHist,stats:vStats,set:vSet})[UI.tab]();
+  ({entry:vEntry,home:vHome,hist:vHist,stats:vStats,set:vSet})[UI.tab]();
 }
 function txRow(t){
   let col='#9a9eb3',ch='・',title,sub,cls='';
@@ -317,6 +328,7 @@ function vHome(){
    ${recent.map(txRow).join('')||'<div class="empty">下の ＋ から最初の支出を記録しましょう</div>'}</section>`;
 }
 function monthNav(key){const[y,m]=ymP(UI[key]);return`<div class="mnav"><button class="ib" data-act="mon" data-k="${key}" data-d="-1" aria-label="前の月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button><span>${y}.${p2(m)}</span><button class="ib" data-act="mon" data-k="${key}" data-d="1" aria-label="次の月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></svg></button></div>`}
+function vEntry(){if(!E||!E.inline)openEntry({inline:true});else renderEntry()}
 function vHist(){
   const q=UI.q.trim().toLowerCase();
   const list=TX.filter(t=>ym(t.date)===UI.hm&&(!q||[t.item,t.memo,t.sub,catOf(t.type,t.cat)?.name].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||(b.id>a.id?1:-1));
@@ -357,6 +369,7 @@ function vSet(){
   ${sec('PVD',(()=>{const own=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id)),c=Math.round(own*S.pvd.companyRatio/100);return`<div class="set"><span>本人分の残高<small>口座「${esc(accName(S.pvd.accountId))}」の残高</small></span><b>${esc(fmt(own))}</b></div><div class="set"><span>会社拠出(想定)<small>本人分の${S.pvd.companyRatio}%</small></span><b>${esc(fmt(c))}</b></div><div class="set"><span>満了時の想定額<small>本人分 + 会社拠出。運用益は含みません</small></span><b>${esc(fmt(own+c))}</b></div>`})()+`<button class="set" data-act="epvd"><span>毎月の本人拠出(給料日)<small>基本給 ${esc(fmt(S.pvd.base))} × ${S.pvd.selfRate}% / 会社拠出は本人分の${S.pvd.companyRatio}%で想定</small></span><b>${esc(fmt(pa))}</b></button>`)}
   ${sec('お気に入り',S.favs.map((f,i)=>`<div class="set"><span>${esc(f.name)}<small>${esc(fmt(f.amount))} · ${esc(catOf(f.type,f.cat)?.name||'')} · ${esc(accName(f.acct))}</small></span><span class="mini"><button data-act="fmv" data-i="${i}" data-d="-1" aria-label="上へ">↑</button><button data-act="fmv" data-i="${i}" data-d="1" aria-label="下へ">↓</button><button data-act="fdel" data-i="${i}" aria-label="削除">×</button></span></div>`).join('')||'<div class="hint" style="margin:0">記録の入力画面で「お気に入りに追加」にチェックすると、ここに並びます。</div>')}
   ${sec('カテゴリー',`<button class="set" data-act="ecat" data-v="expense"><span>支出カテゴリー<small>${S.cats.expense.length}件</small></span><b>›</b></button><button class="set" data-act="ecat" data-v="income"><span>収入カテゴリー<small>${S.cats.income.length}件</small></span><b>›</b></button>`)}
+  ${sec('ロック',`<button class="set" data-act="pinchange"><span>パスコードを変更<small>4桁の数字</small></span><b>›</b></button>${bioOK()?`<button class="set" data-act="biotoggle"><span>指紋で解除<small>${S.lock&&S.lock.cred?'うまくいかないときはパスコードで解除':'オンにすると、まず指紋で解除します'}</small></span><b>${S.lock&&S.lock.cred?'オン':'オフ'}</b></button>`:''}<button class="set" data-act="lock"><span>今すぐロック<small>アプリを1分以上離れると自動でロックします</small></span><b>›</b></button>`)}
   ${sec('データ',`<div class="hint" style="margin:0 0 10px">保存先: ${ST.mode==='db'?'Claude上のあなた専用の保存領域(他の人には見えません)':'このスマホの中だけ(定期的にファイルへバックアップしてください)'}</div><button class="btn ghost" data-act="fexport">バックアップをファイルに保存</button><button class="btn ghost" data-act="fimport">ファイルから復元</button><button class="btn ghost" data-act="backup">バックアップをコピー</button><button class="btn ghost" data-act="restore">バックアップから復元</button><button class="btn danger" data-act="reset">すべてのデータを消去</button>`)}`;
 }
 // ---------- setup ----------
@@ -401,7 +414,7 @@ function renderEntry(){
   const e=E,kind=e.type==='income'?'income':'expense',cats=S.cats[kind],cc=catOf(kind,e.cat);
   const favs=e.type==='transfer'?[]:S.favs.filter(f=>f.type===e.type);
   const isSal=e.type==='income'&&e.cat==='salary',[pa,pb]=pvdAmt();
-  openSheet(`<div class="sh"><h3>${e.id?'記録を編集':'記録する'}</h3><button class="x" data-act="close" aria-label="閉じる">×</button></div>
+  const html=(`${e.inline?'':`<div class="sh"><h3>${e.id?'記録を編集':'記録する'}</h3><button class="x" data-act="close" aria-label="閉じる">×</button></div>`}
   <div class="seg">${Object.entries({expense:'支出',income:'収入',transfer:'振替'}).map(([k,v])=>`<button class="${e.type===k?'on':''}" data-act="etype" data-v="${k}">${v}</button>`).join('')}</div>
   ${favs.length?`<div class="chips">${favs.map(f=>`<button class="chip fav" data-act="efav" data-id="${esc(f.id)}">${esc(f.name)}<small>${esc(fmt(f.amount))}</small></button>`).join('')}</div>`:''}
   <label class="amt"><span>฿</span><input id="e_amt" data-b="amount" inputmode="decimal" placeholder="0" value="${esc(e.amount)}" aria-label="金額"></label>
@@ -414,6 +427,7 @@ function renderEntry(){
   ${isSal&&!e.id?`<label class="check"><input type="checkbox" data-c="pvd" ${e.pvd?'checked':''}>PVD本人拠出 ${esc(fmt(pa))} を加算(会社拠出 ${esc(fmt(pb))} は満了時の想定に反映)</label>`:''}
   ${!e.id&&e.type!=='transfer'?`<label class="check"><input type="checkbox" data-c="fav" ${e.fav?'checked':''}>お気に入りに追加</label>`:''}
   <button class="btn" data-act="esave">保存</button>${e.id?'<button class="btn danger" data-act="edel">この記録を削除</button>':''}`);
+  if(e.inline)view().innerHTML=`<div class="top"><h1>記録する</h1><button class="ib" data-act="tab" data-v="home" aria-label="ホームを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></button></div><section class="card">${html}</section>`;else openSheet(html);
   if(!e.id&&!e.amount)setTimeout(()=>{const i=$('#e_amt');if(i&&matchMedia('(hover:hover)').matches)i.focus()},50);
 }
 function saveEntry(){
@@ -460,14 +474,14 @@ function renderCats(){
 }
 // ---------- actions ----------
 const A={
-  tab:el=>{UI.tab=el.dataset.v;UI.open=null;render();scrollTo(0,0)},
-  add:()=>openEntry(),
+  tab:el=>{const v=el.dataset.v,go=()=>{UI.tab=v;UI.open=null;render();scrollTo(0,0)};if(v==='entry')return go();askUnlock(go)},
+  add:()=>{closeSheet();UI.tab='entry';render();scrollTo(0,0)},
   close:closeSheet,
   mon:el=>{const k=el.dataset.k,[y,m]=ymP(UI[k]),[ny,nm]=addM(y,m,Number(el.dataset.d));UI[k]=ymStr(ny,nm);UI.open=null;render()},
   st:el=>{UI.st=el.dataset.v;UI.open=null;render()},
   sopen:el=>{UI.open=UI.open===el.dataset.id?null:el.dataset.id;render()},
   edit:el=>{const t=TX.find(x=>x.id===el.dataset.id);if(!t)return;if(['expense','income','transfer'].includes(t.type))openEntry({id:t.id,type:t.type,amount:inAmt(t.amount),cat:t.cat,sub:t.sub||'',from:t.from,to:t.to,date:t.date,item:t.item||'',memo:t.memo||''});else openOther(t)},
-  etype:el=>{const p={type:el.dataset.v,amount:E.amount,date:E.date,item:E.item,memo:E.memo,id:E.id};openEntry(p)},
+  etype:el=>{const p={type:el.dataset.v,amount:E.amount,date:E.date,item:E.item,memo:E.memo,id:E.id,inline:E.inline};openEntry(p)},
   ecat1:el=>{E.cat=el.dataset.id;E.sub='';E.pvd=E.type==='income'&&E.cat==='salary'&&!S.paid[ym(E.date)];keepScroll(renderEntry)},
   esub:el=>{E.sub=E.sub===el.dataset.v?'':el.dataset.v;keepScroll(renderEntry)},
   efav:el=>{const f=S.favs.find(x=>x.id===el.dataset.id);if(!f)return;Object.assign(E,{amount:inAmt(f.amount),cat:f.cat,sub:f.sub||'',item:f.name});if(f.type==='income')E.to=f.acct;else E.from=f.acct;renderEntry()},
@@ -504,12 +518,13 @@ const A={
   rdo:()=>{let d;try{d=JSON.parse($('#rjson').value)}catch(e){return toast('形式が正しくありません')}applyBackup(d)},
 };
 function applyBackup(d){if(!d||d.app!=='baht-kakeibo'||!d.state)return toast('このアプリのバックアップではありません');
-    confirmBox('今のデータを置き換えて復元しますか?','復元する',()=>{S=d.state;TX=Array.isArray(d.tx)?d.tx:[];touch(['state',...new Set(TX.map(t=>'tx-'+ym(t.date)))]);closeSheet();UI.tab='home';render();toast('復元しました')})}
+    confirmBox('今のデータを置き換えて復元しますか?','復元する',()=>{S=d.state;TX=Array.isArray(d.tx)?d.tx:[];touch(['state',...new Set(TX.map(t=>'tx-'+ym(t.date)))]);closeSheet();UI.tab='entry';UNLOCKED=false;E=null;render();toast('復元しました')})}
 const A2={
   install:async()=>{if(!DEFER)return;DEFER.prompt();try{await DEFER.userChoice}catch(e){}DEFER=null;render()},
-  reset:()=>confirmBox('すべてのデータを消去します。元に戻せません。','消去する',async()=>{const months=S?.months||[];S=null;TX=[];clearTimeout(ST.timer);ST.dirty.clear();
+  reset:()=>confirmBox('すべてのデータを消去します。元に戻せません。','消去する',()=>A.wipe()),
+  wipe:async()=>{const months=S?.months||[];S=null;TX=[];clearTimeout(ST.timer);ST.dirty.clear();
     if(ST.mode==='db'){try{await ST.col.doc('state').set({state:null});for(const m of months)await ST.col.doc('tx-'+m).delete()}catch(e){}}else{try{localStorage.removeItem(LS)}catch(e){}}
-    UI.tab='home';render()}),
+    UI.tab='entry';UNLOCKED=false;E=null;render()},
 };
 function instForm(i,next){
   openForm(i?'キャッシング分割':'キャッシング分割を追加',[{k:'name',label:'名前',type:'text',value:i?.name||'',ph:'例: キャッシング ฿20,000(6回)'},{k:'remain',label:'未請求の元金残高',type:'money',value:i?.remain||0},{k:'count',label:'残り回数',type:'number',value:i?.count??''},{k:'monthly',label:'毎月の元金',type:'money',value:i?.monthly||0,hint:'最終回は残高の端数をまとめて請求します。'},{k:'fee',label:'毎月の手数料',type:'money',value:i?.fee||0,hint:'KBankの明細では当初元金の0.74%でした。'},{k:'next',label:'次回の請求月(締め月)',type:'month',value:i?.next||next}],
@@ -527,6 +542,67 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#dlg').classL
 let DEFER=null;const isApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e;if(S&&S.setup&&UI.tab==='home')render()});
 window.addEventListener('appinstalled',()=>{DEFER=null;toast('インストールしました。ホーム画面のアイコンから開いてください');if(S&&S.setup)render()});
+// ---------- lock ----------
+let UNLOCKED=false,hiddenAt=0;
+const PIN={mode:'',buf:'',first:'',next:null,fails:0,until:0,msg:''};
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function hashPin(pin,salt){try{return b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))}catch(e){let x=7;for(const c of salt+':'+pin)x=(x*31+c.charCodeAt(0))|0;return'w'+x}}
+const bioOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
+async function bioRegister(){if(!bioOK())return false;try{const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Baht家計簿'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'baht-kakeibo',displayName:'Baht家計簿'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)return false;S.lock.cred=b64u(c.rawId);touch(['state']);return true}catch(e){return false}}
+async function bioVerify(){if(!bioOK()||!S.lock||!S.lock.cred)return false;try{const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(S.lock.cred)}],userVerification:'required',timeout:60000}});return!!(a&&a.response&&(new Uint8Array(a.response.authenticatorData)[32]&4))}catch(e){return false}}
+const bioOn=()=>!!(S.lock&&S.lock.cred&&bioOK());
+function askUnlock(next){
+  if(UNLOCKED)return next();
+  PIN.next=next;PIN.buf='';PIN.msg='';
+  if(!S.lock){PIN.mode='create';return drawPin()}
+  PIN.mode='unlock';
+  if(bioOn()){PIN.msg='指紋で解除しています…';drawPin();tryBio()}else drawPin();
+}
+async function tryBio(){const ok=await bioVerify();if(ok)return unlocked();PIN.msg='指紋で解除できませんでした。パスコードを入力してください';drawPin()}
+function unlocked(){UNLOCKED=true;PIN.fails=0;$('#pin').classList.remove('open');const n=PIN.next;PIN.next=null;if(n)n()}
+function drawPin(){
+  const title={unlock:'ロックを解除',create:'パスコードを設定(4桁)',confirm:'もう一度入力してください',verify:'今のパスコードを入力'}[PIN.mode];
+  const wait=PIN.until>Date.now();
+  const msg=wait?`入力が続けて違ったため、${Math.ceil((PIN.until-Date.now())/1000)}秒後にもう一度お試しください`:PIN.msg||(PIN.mode==='create'?'ホーム・履歴・統計・設定を開くときに使います':PIN.mode==='unlock'?'パスコードを入力してください':'');
+  $('#pinb').innerHTML=`<button class="x pinx" data-act="pincancel" aria-label="閉じる">×</button><div class="pinic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></div><h3>${title}</h3><p class="pinmsg">${esc(msg)}</p>
+  <div class="pdots">${[0,1,2,3].map(i=>`<i class="${i<PIN.buf.length?'on':''}"></i>`).join('')}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-act="pinkey" data-v="${n}">${n}</button>`).join('')}<button data-act="pinbio" aria-label="指紋で解除" ${PIN.mode==='unlock'&&bioOn()?'':'style="visibility:hidden"'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7.5 4.8A8 8 0 0 1 20 11.5v1"/><path d="M4 9.5a8 8 0 0 1 1.6-3"/><path d="M4.2 14.5c.3-1 .3-2 .3-3"/><path d="M8 19.5c1-1.8 1.5-4 1.5-6.5a2.5 2.5 0 0 1 5 0c0 1 0 2-.2 3"/><path d="M12 13c0 3-.8 5.8-2.3 8"/><path d="M17.5 15.5c-.3 1.6-.8 3-1.5 4.5"/><path d="M7 11.5a5 5 0 0 1 10 0v.8"/></svg></button><button data-act="pinkey" data-v="0">0</button><button data-act="pindel" aria-label="1文字消す">⌫</button></div>
+  ${PIN.mode==='unlock'?'<button class="btn danger" data-act="pinforgot">パスコードを忘れた</button>':''}`;
+  $('#pin').classList.add('open');
+}
+async function pinKey(d){
+  if(PIN.until>Date.now())return drawPin();
+  if(PIN.buf.length>=4)return;
+  PIN.buf+=d;drawPin();if(PIN.buf.length<4)return;
+  const v=PIN.buf;PIN.buf='';
+  if(PIN.mode==='unlock'||PIN.mode==='verify'){
+    if(await hashPin(v,S.lock.salt)===S.lock.hash){if(PIN.mode==='verify'){PIN.mode='create';PIN.msg='新しいパスコードを入力してください';return drawPin()}return unlocked()}
+    PIN.fails++;if(PIN.fails>=5){PIN.until=Date.now()+30000;PIN.fails=0;setTimeout(()=>{if($('#pin').classList.contains('open'))drawPin()},30100)}
+    PIN.msg='パスコードが違います';if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}return drawPin();
+  }
+  if(PIN.mode==='create'){PIN.first=v;PIN.mode='confirm';PIN.msg='';return drawPin()}
+  if(PIN.mode==='confirm'){
+    if(v!==PIN.first){PIN.mode='create';PIN.msg='一致しませんでした。もう一度設定してください';return drawPin()}
+    const salt=uid(),old=S.lock;S.lock={salt,hash:await hashPin(v,salt),cred:old?old.cred||null:null};touch(['state']);
+    if(!S.lock.cred&&bioOK()){$('#pinb').innerHTML=`<div class="pinic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7.5 4.8A8 8 0 0 1 20 11.5v1"/><path d="M4 9.5a8 8 0 0 1 1.6-3"/><path d="M4.2 14.5c.3-1 .3-2 .3-3"/><path d="M8 19.5c1-1.8 1.5-4 1.5-6.5a2.5 2.5 0 0 1 5 0c0 1 0 2-.2 3"/><path d="M12 13c0 3-.8 5.8-2.3 8"/><path d="M17.5 15.5c-.3 1.6-.8 3-1.5 4.5"/><path d="M7 11.5a5 5 0 0 1 10 0v.8"/></svg></div><h3>指紋でも解除しますか?</h3><p class="pinmsg">次からは指紋でロックを解除し、うまくいかないときだけパスコードを使います</p><button class="btn" data-act="bioon">指紋を登録する</button><button class="btn ghost" data-act="bioskip">今はしない</button>`;return}
+    toast(old?'パスコードを変更しました':'パスコードを設定しました');unlocked();
+  }
+}
+const LOCKA={
+  pinkey:el=>pinKey(el.dataset.v),
+  pindel:()=>{PIN.buf=PIN.buf.slice(0,-1);drawPin()},
+  pinbio:()=>{PIN.msg='指紋で解除しています…';drawPin();tryBio()},
+  pincancel:()=>{$('#pin').classList.remove('open');PIN.next=null;PIN.buf=''},
+  pinforgot:()=>confirmBox('パスコードを忘れた場合は、すべてのデータを消去して最初からやり直すしかありません(バックアップがあれば復元できます)。消去しますか?','消去する',()=>{$('#pin').classList.remove('open');A.wipe()}),
+  bioon:async()=>{const ok=await bioRegister();toast(ok?'指紋を登録しました':'指紋を登録できませんでした。パスコードで解除できます');unlocked()},
+  bioskip:()=>{toast('パスコードを設定しました');unlocked()},
+  lock:()=>{UNLOCKED=false;E=null;UI.tab='entry';render();scrollTo(0,0);toast('ロックしました')},
+  pinchange:()=>{PIN.next=()=>render();PIN.buf='';PIN.msg='';PIN.mode='verify';drawPin()},
+  biotoggle:async()=>{if(S.lock.cred){S.lock.cred=null;touch(['state']);toast('指紋での解除をオフにしました')}else{const ok=await bioRegister();toast(ok?'指紋を登録しました':'指紋を登録できませんでした')}render()},
+};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(UNLOCKED&&Date.now()-hiddenAt>60000){UNLOCKED=false;$('#pin').classList.remove('open');if(UI.tab!=='entry'){closeSheet();UI.tab='entry';render();scrollTo(0,0)}}});
+Object.assign(A,LOCKA);
 let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 boot();
 if('serviceWorker' in navigator&&window.isSecureContext&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
