@@ -1,6 +1,6 @@
 // Baht家計簿 service worker: works offline after the first visit.
 // Bump VERSION whenever index.html or other app files change.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'baht-kakeibo-' + VERSION;
 const APP = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 

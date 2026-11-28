@@ -37,7 +37,7 @@ button{cursor:pointer}
 .label{font-size:13px;opacity:.78}
 .big{font-weight:700;font-size:clamp(38px,11vw,50px);line-height:1.05;margin:4px 0 0;white-space:nowrap}
 .split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.18)}
-.split div{font-size:12px;opacity:.8}.split b{display:block;font:600 16px "Inter Tight",sans-serif;opacity:1;white-space:nowrap;margin-top:2px}
+.split div{font-size:12px;opacity:.8}.split small{display:block;font-size:11px;opacity:.85;white-space:nowrap;margin-top:1px}.subbig{font-size:13px;opacity:.85;margin-top:6px}.split b{display:block;font:600 16px "Inter Tight",sans-serif;opacity:1;white-space:nowrap;margin-top:2px}
 .card{background:var(--sf);border-radius:var(--r);padding:18px;margin:0 14px 14px;box-shadow:0 1px 0 var(--line),0 10px 30px -20px rgba(20,21,40,.35)}
 .lift{margin-top:-48px;position:relative}
 .ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
@@ -284,6 +284,7 @@ function vHome(){
   const liquid=sum(S.accounts.filter(a=>a.type==='cash'||a.type==='bank'),a=>bal(a.id));
   const pvd=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id));
   const net=sum(S.accounts,a=>bal(a.id))-ci.unbilled;
+  const comp=Math.round(pvd*S.pvd.companyRatio/100);
   const{inc,exp}=monthTotals(ym(t));
   const[y,m]=ymP(t),pd=lastWeekday(y,m);
   const lim=c.limit||1,w=v=>Math.max(0,v/lim*100).toFixed(2);
@@ -291,14 +292,14 @@ function vHome(){
   const[pa,pb]=pvdAmt();
   let banners='';
   if(!isApp()&&location.protocol==='https:')banners+=DEFER?`<div class="banner"><div><strong>アプリとしてインストール</strong><p>アドレスバーなしの全画面で使えます</p></div><button data-act="install">インストール</button></div>`:`<div class="banner"><div><strong>アドレスバーなしで使うには</strong><p>Chromeアプリで開き、「︙」→「アプリをインストール」を選んでください。ClaudeやLINEのアプリ内で開いた画面からはインストールできません</p></div></div>`;
-  if(t>=pd&&!S.paid[ym(t)])banners+=`<div class="banner"><div><strong>給料日です(${md(pd)})</strong><p>給与を記録すると PVD ${fmt(pa+pb)} も加算します</p></div><button data-act="salary">給与を記録</button></div>`;
+  if(t>=pd&&!S.paid[ym(t)])banners+=`<div class="banner"><div><strong>給料日です(${md(pd)})</strong><p>給与を記録すると PVD本人拠出 ${fmt(pa)} も加算します</p></div><button data-act="salary">給与を記録</button></div>`;
   if(ci.due>0)banners+=`<div class="banner"><div><strong>カード返済 ${fmt(ci.due)}</strong><p>${md(ci.dueDate)} 引き落とし${t>ci.dueDate?'(期限を過ぎています)':''}</p></div><button data-act="repay">返済を記録</button></div>`;
   if(ST.mode==='local'&&TX.length&&(!S.lastBackup||(Date.parse(t)-Date.parse(S.lastBackup))/864e5>=30))banners+=`<div class="banner"><div><strong>バックアップのおすすめ</strong><p>${S.lastBackup?'前回 '+esc(S.lastBackup):'まだ一度も保存していません'}</p></div><button data-act="fexport">保存する</button></div>`;
   const recent=[...TX].sort((a,b)=>b.date.localeCompare(a.date)||(b.id>a.id?1:-1)).slice(0,6);
   view().innerHTML=`
   <section class="cover"><div class="brand"><b>Baht家計簿</b><span>${y}年${m}月${Number(t.slice(8))}日(${WD[new Date().getDay()]})</span></div>
-   <div class="label" style="margin-top:22px">純資産</div><div class="big">${esc(fmt(net))}</div>
-   <div class="split"><div>使えるお金<b>${esc(fmt(liquid))}</b></div><div>PVD<b>${esc(fmt(pvd))}</b></div><div>カード残債<b>${esc(fmt(ci.used))}</b></div></div></section>
+   <div class="label" style="margin-top:22px">純資産</div><div class="big">${esc(fmt(net))}</div>${comp>0?`<div class="subbig">PVD満了時の想定を含めると ${esc(fmt(net+comp))}</div>`:''}
+   <div class="split"><div>使えるお金<b>${esc(fmt(liquid))}</b></div><div>PVD(本人分)<b>${esc(fmt(pvd))}</b>${comp>0?`<small>満了時 ${esc(fmt(pvd+comp))}</small>`:''}</div><div>カード残債<b>${esc(fmt(ci.used))}</b></div></div></section>
   <section class="card lift ${wcls}">
    <div class="ch"><h2>カード利用状況</h2><span>${(()=>{const d=new Date(...ymP(ci.start).map((v,i)=>i===1?v-1:v));d.setDate(d.getDate()+1);return md(ymd(d))})()}〜${md(ci.end)}</span></div>
    <div style="display:flex;justify-content:space-between;align-items:end;gap:10px"><div><div class="t2">利用可能額</div><div class="avail">${esc(fmt(ci.avail))}</div></div><div style="text-align:right"><div class="t2">利用率</div><div class="avail pct">${pct}%</div></div></div>
@@ -353,7 +354,7 @@ function vSet(){
   ${sec('口座と残高',S.accounts.filter(a=>!a.hidden).map(a=>`<button class="set" data-act="eacc" data-id="${esc(a.id)}"><span>${esc(a.name)}<small>${ATYPE[a.type]}</small></span><b>${esc(fmt(a.type==='card'?-ci.owed:bal(a.id)))}</b></button>`).join('')+`<button class="btn ghost" data-act="addacc">口座を追加</button>`)}
   ${sec('クレジットカード',`<button class="set" data-act="ecard"><span>利用上限・締め日<small>締め日 毎月${S.card.closeDay}日 / 返済 同月末日 / 警告 ${S.card.warn1}%・${S.card.warn2}%</small></span><b>${esc(fmt(S.card.limit))}</b></button>`+
     S.inst.map(i=>`<button class="set" data-act="einst" data-id="${esc(i.id)}"><span>${esc(i.name)}<small>${i.count>0?`残り${i.count}回 · 次回 ${esc(i.next)}締め · 月額 ${esc(fmt(i.count===1?i.remain:i.monthly))}+手数料 ${esc(fmt(i.fee))}`:'完済'}</small></span><b>${esc(fmt(i.remain))}</b></button>`).join('')+`<button class="btn ghost" data-act="addinst">キャッシング分割を追加</button>`)}
-  ${sec('PVD',`<button class="set" data-act="epvd"><span>毎月の拠出(給料日)<small>基本給 ${esc(fmt(S.pvd.base))} × ${S.pvd.selfRate}% / 会社は本人の${S.pvd.companyRatio}%</small></span><b>${esc(fmt(pa+pb))}</b></button>`)}
+  ${sec('PVD',(()=>{const own=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id)),c=Math.round(own*S.pvd.companyRatio/100);return`<div class="set"><span>本人分の残高<small>口座「${esc(accName(S.pvd.accountId))}」の残高</small></span><b>${esc(fmt(own))}</b></div><div class="set"><span>会社拠出(想定)<small>本人分の${S.pvd.companyRatio}%</small></span><b>${esc(fmt(c))}</b></div><div class="set"><span>満了時の想定額<small>本人分 + 会社拠出。運用益は含みません</small></span><b>${esc(fmt(own+c))}</b></div>`})()+`<button class="set" data-act="epvd"><span>毎月の本人拠出(給料日)<small>基本給 ${esc(fmt(S.pvd.base))} × ${S.pvd.selfRate}% / 会社拠出は本人分の${S.pvd.companyRatio}%で想定</small></span><b>${esc(fmt(pa))}</b></button>`)}
   ${sec('お気に入り',S.favs.map((f,i)=>`<div class="set"><span>${esc(f.name)}<small>${esc(fmt(f.amount))} · ${esc(catOf(f.type,f.cat)?.name||'')} · ${esc(accName(f.acct))}</small></span><span class="mini"><button data-act="fmv" data-i="${i}" data-d="-1" aria-label="上へ">↑</button><button data-act="fmv" data-i="${i}" data-d="1" aria-label="下へ">↓</button><button data-act="fdel" data-i="${i}" aria-label="削除">×</button></span></div>`).join('')||'<div class="hint" style="margin:0">記録の入力画面で「お気に入りに追加」にチェックすると、ここに並びます。</div>')}
   ${sec('カテゴリー',`<button class="set" data-act="ecat" data-v="expense"><span>支出カテゴリー<small>${S.cats.expense.length}件</small></span><b>›</b></button><button class="set" data-act="ecat" data-v="income"><span>収入カテゴリー<small>${S.cats.income.length}件</small></span><b>›</b></button>`)}
   ${sec('データ',`<div class="hint" style="margin:0 0 10px">保存先: ${ST.mode==='db'?'Claude上のあなた専用の保存領域(他の人には見えません)':'このスマホの中だけ(定期的にファイルへバックアップしてください)'}</div><button class="btn ghost" data-act="fexport">バックアップをファイルに保存</button><button class="btn ghost" data-act="fimport">ファイルから復元</button><button class="btn ghost" data-act="backup">バックアップをコピー</button><button class="btn ghost" data-act="restore">バックアップから復元</button><button class="btn danger" data-act="reset">すべてのデータを消去</button>`)}`;
@@ -371,7 +372,7 @@ function vSetup(){
    <div class="hint">キャッシング分割は、はじめた後に「設定 › クレジットカード」から追加できます。</div>
    <div class="grp">PVD</div>
    <div class="grid2"><div class="fld"><label class="lbl" for="su_pvd">現在の残高</label><input id="su_pvd" inputmode="decimal" placeholder="0"></div><div class="fld"><label class="lbl" for="su_base">基本給(額面)</label><input id="su_base" inputmode="decimal" placeholder="0"></div></div>
-   <div class="hint">本人10% + 会社はその50% を給料日(最終平日)に加算します。</div>
+   <div class="hint">給料日(最終平日)に本人拠出(基本給の10%)を加算し、会社拠出は本人分の50%として満了時の想定額を表示します。</div>
    <button class="btn" type="submit">はじめる</button>
    <button class="btn ghost" type="button" data-act="fimport">バックアップファイルから復元</button>
    <button class="btn ghost" type="button" data-act="restore">コピーしたバックアップから復元</button>
@@ -410,7 +411,7 @@ function renderEntry(){
    <div class="fld"><label class="lbl">${e.type==='income'?'入金先':'支払い'}</label><select data-b="${e.type==='income'?'to':'from'}">${accOpts(e.type==='income'?e.to:e.from,a=>e.type==='income'?a.type!=='card':a.type!=='pvd')}</select></div>`}
   <div class="grid2"><div class="fld"><label class="lbl">日付</label><input type="date" data-b="date" value="${esc(e.date)}"></div><div class="fld"><label class="lbl">${e.type==='transfer'?'内容':'品名・お店'}</label><input data-b="item" value="${esc(e.item)}" placeholder="任意"></div></div>
   <div class="fld"><label class="lbl">メモ</label><input data-b="memo" value="${esc(e.memo)}" placeholder="任意"></div>
-  ${isSal&&!e.id?`<label class="check"><input type="checkbox" data-c="pvd" ${e.pvd?'checked':''}>PVD拠出 ${esc(fmt(pa+pb))}(本人 ${esc(fmt(pa))} + 会社 ${esc(fmt(pb))})を加算</label>`:''}
+  ${isSal&&!e.id?`<label class="check"><input type="checkbox" data-c="pvd" ${e.pvd?'checked':''}>PVD本人拠出 ${esc(fmt(pa))} を加算(会社拠出 ${esc(fmt(pb))} は満了時の想定に反映)</label>`:''}
   ${!e.id&&e.type!=='transfer'?`<label class="check"><input type="checkbox" data-c="fav" ${e.fav?'checked':''}>お気に入りに追加</label>`:''}
   <button class="btn" data-act="esave">保存</button>${e.id?'<button class="btn danger" data-act="edel">この記録を削除</button>':''}`);
   if(!e.id&&!e.amount)setTimeout(()=>{const i=$('#e_amt');if(i&&matchMedia('(hover:hover)').matches)i.focus()},50);
@@ -427,7 +428,7 @@ function saveEntry(){
   if(e.id){const i=TX.findIndex(x=>x.id===e.id);if(i>=0){old=TX[i].date;TX[i]=Object.assign({},TX[i],t)}}else TX.push(t);
   if(e.type!=='transfer')S.last[e.type]={cat:e.cat,sub:e.sub,acct:e.type==='income'?e.to:e.from};
   if(e.fav&&!e.id)S.favs.push({id:uid(),type:e.type,name:t.item||t.sub||catOf(e.type,e.cat)?.name||'お気に入り',amount:amt,cat:e.cat,sub:e.sub,acct:e.type==='income'?e.to:e.from});
-  if(e.type==='income'&&e.cat==='salary'&&e.pvd&&!e.id){const[pa,pb]=pvdAmt();TX.push({id:uid(),type:'pvd',date:t.date,amount:pa+pb,to:S.pvd.accountId,item:`PVD拠出(本人 ${fmt(pa)} + 会社 ${fmt(pb)})`});S.paid[ym(t.date)]=true;S.salaryNet=amt}
+  if(e.type==='income'&&e.cat==='salary'&&e.pvd&&!e.id){const[pa,pb]=pvdAmt();TX.push({id:uid(),type:'pvd',date:t.date,amount:pa,to:S.pvd.accountId,item:'PVD拠出(本人分)'});S.paid[ym(t.date)]=true;S.salaryNet=amt}
   touchTx(t.date,old);closeSheet();render();toast(e.id?'更新しました':'記録しました');
 }
 function openOther(t){
