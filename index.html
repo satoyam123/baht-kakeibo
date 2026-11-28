@@ -142,6 +142,9 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
 .pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--sf);font:500 26px "Inter Tight",sans-serif;color:var(--ink);display:grid;place-items:center}
 .pad button:active{background:var(--sf2)}.pad button svg{width:30px;height:30px;color:var(--pri-t)}
 .pinbox .btn{max-width:320px}
+.tfig{position:relative;height:210px;margin:4px -4px 6px}.tfig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tleg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-bottom:2px}.tleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tdet{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}.tdet .set{padding:8px 0;min-height:0}
 </style>
 </head>
 <body>
@@ -357,7 +360,51 @@ function vStats(){
       return`<div class="subs">${Object.entries(sm).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="sub"><span>${esc(k)}</span><span class="num">${esc(fmt(v))}</span><span class="bar"><i style="width:${(v/r.v*100).toFixed(1)}%;background:${esc(r.color)}"></i></span></div>`).join('')}</div>`})():'';
     return`<button class="srow" data-act="sopen" data-id="${esc(r.id)}"><i style="background:${esc(r.color)}"></i><span>${esc(r.name)}<span class="t2" style="display:block">${(r.v/total*100).toFixed(1)}%</span></span><span class="r"><b>${esc(fmt(r.v))}</b><small>前月比 ${pv?esc(fmt(d,true)):'—'}</small></span></button>${subs}`}).join('')||'<div class="empty">この月の記録はありません</div>'}
   </div>
+  <div class="card"><div class="ch"><h2>総資産の推移</h2><span>月末時点・直近12か月</span></div>
+   <div class="tleg"><span><i style="background:var(--pri-t)"></i>総資産</span><span><i style="background:var(--amb)"></i>純資産(総資産 − カード残債)</span></div>
+   <div class="tfig" id="trend"></div><div class="tdet" id="trendd"></div></div>
   <div class="card"><div class="ch"><h2>${mo}月の収支</h2></div><div class="trio"><div>収入<b class="pos">${esc(fmt(inc))}</b></div><div>支出<b>${esc(fmt(exp))}</b></div><div>差額<b class="${inc-exp<0?'neg':''}">${esc(fmt(inc-exp,true))}</b></div></div></div>`;
+  drawTrend();
+}
+// ---------- asset trend ----------
+function assetSeries(){
+  const t=today(),[sy,sm]=ymP(S.start),[ty,tm]=ymP(t);let L=[],y=sy,m=sm;
+  while(y<ty||(y===ty&&m<=tm)){L.push([y,m]);[y,m]=addM(y,m,1)}
+  return L.slice(-12).map(([y,m])=>{const k=ymStr(y,m),d=k===ym(t)?t:monthEnd(y,m);
+    const liquid=sum(S.accounts.filter(a=>a.type==='cash'||a.type==='bank'),a=>bal(a.id,d));
+    const pvd=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id,d));
+    const unb=sum(S.inst,i=>i.remain)+sum(TX.filter(x=>x.type==='instbill'&&x.date>d),x=>x.amount);
+    const card=Math.max(0,-bal(S.card.accountId,d))+unb;
+    return{k,y,m,cur:k===ym(t),liquid,pvd,card,total:liquid+pvd,net:liquid+pvd-card}});
+}
+let trendRO=null;
+const fmtK=v=>{const b=Math.abs(v)/100,s=b>=1e6?(b/1e6).toFixed(2)+'M':b>=1e4?Math.round(b/1e3)+'k':b>=1e3?(b/1e3).toFixed(1)+'k':Math.round(b)+'';return(v<0?'−':'')+'฿'+s};
+function drawTrend(){
+  const box=$('#trend');if(!box)return;
+  const P=assetSeries();if(!P.length)return;
+  const si=Math.max(0,P.findIndex(p=>p.k===UI.am)),sel=P[UI.am&&P.some(p=>p.k===UI.am)?si:P.length-1],selI=P.indexOf(sel);
+  const draw=()=>{
+    const W=box.clientWidth,H=box.clientHeight;if(!W)return;
+    const Lp=6,Rp=6,T=22,B=24,n=P.length,narrow=W<360;
+    const vals=P.flatMap(p=>[p.total,p.net]);let mn=Math.min(...vals),mx=Math.max(...vals);
+    if(mx-mn<100000){mn-=50000;mx+=50000}const pad=(mx-mn)*.12;mn-=pad;mx+=pad;
+    const x=i=>n===1?W/2:Lp+12+i*(W-Lp-Rp-24)/(n-1),y=v=>T+(mx-v)/(mx-mn)*(H-T-B);
+    let g='';[0,.5,1].forEach(f=>{const v=mn+(mx-mn)*f,yy=y(v);g+=`<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="2" y="${yy-5}" font-size="11" fill="var(--mut)">${esc(fmtK(v))}</text>`});
+    const line=(key,col,w)=>{const pts=P.map((p,i)=>`${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`);return(n>1?`<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`:'')+P.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[key])}" r="${i===selI?5.5:3.2}" fill="${i===selI?col:'var(--sf)'}" stroke="${col}" stroke-width="2"/>`).join('')};
+    const area=n>1?`<path d="M${x(0)},${y(P[0].total)} ${P.map((p,i)=>`L${x(i)},${y(p.total)}`).join(' ')} L${x(n-1)},${H-B} L${x(0)},${H-B}Z" fill="var(--pri-t)" opacity=".08"/>`:'';
+    const guide=`<line x1="${x(selI)}" x2="${x(selI)}" y1="${T-6}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="3 3" stroke-width="1" opacity=".6"/>`;
+    const xl=P.map((p,i)=>(n<=6||!narrow&&n<=8||(n-1-i)%2===0)?`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="${i===selI?'var(--ink)':'var(--mut)'}" font-weight="${i===selI?700:400}">${p.m===1||i===0?String(p.y).slice(2)+'/':''}${p.m}月</text>`:'').join('');
+    const hit=P.map((p,i)=>{const w=n===1?W:(W-Lp-Rp-24)/(n-1);return`<rect data-act="amon" data-m="${p.k}" x="${x(i)-w/2}" y="0" width="${w}" height="${H}" fill="transparent" style="cursor:pointer"/>`}).join('');
+    box.innerHTML=`<svg role="img" aria-label="総資産と純資産の月次推移">${g}${area}${guide}${line('total','var(--pri-t)',2.5)}${line('net','var(--amb)',2)}${xl}${hit}</svg>`;
+  };
+  if(trendRO)trendRO.disconnect();trendRO=new ResizeObserver(draw);trendRO.observe(box);draw();
+  const prev=P[selI-1],dn=prev?sel.net-prev.net:null;
+  $('#trendd').innerHTML=`<div class="ch" style="margin-bottom:4px"><h2>${sel.y}年${sel.m}月${sel.cur?'(今日時点)':'末'}</h2><span>${prev?`純資産 前月比 <b class="${dn<0?'neg':'pos'}">${esc(fmt(dn,true))}</b>`:'推移は来月から線になります'}</span></div>
+   <div class="set"><span>総資産<small>使えるお金 + PVD(本人分)</small></span><b class="pos">${esc(fmt(sel.total))}</b></div>
+   <div class="set"><span>使えるお金</span><b>${esc(fmt(sel.liquid))}</b></div>
+   <div class="set"><span>PVD(本人分)</span><b>${esc(fmt(sel.pvd))}</b></div>
+   <div class="set"><span>カード残債<small>分割の未請求元金を含む</small></span><b>${esc(fmt(-sel.card))}</b></div>
+   <div class="set"><span><strong>純資産</strong></span><b style="color:var(--amb)">${esc(fmt(sel.net))}</b></div>`;
 }
 function vSet(){
   const ci=cardInfo(),[pa,pb]=pvdAmt();
@@ -474,11 +521,12 @@ function renderCats(){
 }
 // ---------- actions ----------
 const A={
-  tab:el=>{const v=el.dataset.v,go=()=>{UI.tab=v;UI.open=null;render();scrollTo(0,0)};if(v==='entry')return go();askUnlock(go)},
+  tab:el=>{const v=el.dataset.v,go=()=>{if(trendRO){trendRO.disconnect();trendRO=null}UI.tab=v;UI.open=null;render();scrollTo(0,0)};if(v==='entry')return go();askUnlock(go)},
   add:()=>{closeSheet();UI.tab='entry';render();scrollTo(0,0)},
   close:closeSheet,
   mon:el=>{const k=el.dataset.k,[y,m]=ymP(UI[k]),[ny,nm]=addM(y,m,Number(el.dataset.d));UI[k]=ymStr(ny,nm);UI.open=null;render()},
   st:el=>{UI.st=el.dataset.v;UI.open=null;render()},
+  amon:el=>{UI.am=el.dataset.m;drawTrend()},
   sopen:el=>{UI.open=UI.open===el.dataset.id?null:el.dataset.id;render()},
   edit:el=>{const t=TX.find(x=>x.id===el.dataset.id);if(!t)return;if(['expense','income','transfer'].includes(t.type))openEntry({id:t.id,type:t.type,amount:inAmt(t.amount),cat:t.cat,sub:t.sub||'',from:t.from,to:t.to,date:t.date,item:t.item||'',memo:t.memo||''});else openOther(t)},
   etype:el=>{const p={type:el.dataset.v,amount:E.amount,date:E.date,item:E.item,memo:E.memo,id:E.id,inline:E.inline};openEntry(p)},
