@@ -290,7 +290,7 @@ function vHome(){
   const pct=Math.round(ci.rate*100),wcls=pct>=c.warn2?'warn2':pct>=c.warn1?'warn1':'';
   const[pa,pb]=pvdAmt();
   let banners='';
-  if(!isApp()&&location.protocol==='https:')banners+=DEFER?`<div class="banner"><div><strong>アプリとしてインストール</strong><p>アドレスバーなしの全画面で使えます</p></div><button data-act="install">インストール</button></div>`:`<div class="banner"><div><strong>アドレスバーなしで使うには</strong><p>Chromeの「︙」→「アプリをインストール」を選び、ホーム画面のアイコンから開いてください</p></div></div>`;
+  if(!isApp()&&location.protocol==='https:')banners+=DEFER?`<div class="banner"><div><strong>アプリとしてインストール</strong><p>アドレスバーなしの全画面で使えます</p></div><button data-act="install">インストール</button></div>`:`<div class="banner"><div><strong>アドレスバーなしで使うには</strong><p>Chromeアプリで開き、「︙」→「アプリをインストール」を選んでください。ClaudeやLINEのアプリ内で開いた画面からはインストールできません</p></div></div>`;
   if(t>=pd&&!S.paid[ym(t)])banners+=`<div class="banner"><div><strong>給料日です(${md(pd)})</strong><p>給与を記録すると PVD ${fmt(pa+pb)} も加算します</p></div><button data-act="salary">給与を記録</button></div>`;
   if(ci.due>0)banners+=`<div class="banner"><div><strong>カード返済 ${fmt(ci.due)}</strong><p>${md(ci.dueDate)} 引き落とし${t>ci.dueDate?'(期限を過ぎています)':''}</p></div><button data-act="repay">返済を記録</button></div>`;
   if(ST.mode==='local'&&TX.length&&(!S.lastBackup||(Date.parse(t)-Date.parse(S.lastBackup))/864e5>=30))banners+=`<div class="banner"><div><strong>バックアップのおすすめ</strong><p>${S.lastBackup?'前回 '+esc(S.lastBackup):'まだ一度も保存していません'}</p></div><button data-act="fexport">保存する</button></div>`;
@@ -528,7 +528,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e;if(
 window.addEventListener('appinstalled',()=>{DEFER=null;toast('インストールしました。ホーム画面のアイコンから開いてください');if(S&&S.setup)render()});
 let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 boot();
-if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&window.isSecureContext&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
 </script>
