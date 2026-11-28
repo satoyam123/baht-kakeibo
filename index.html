@@ -290,6 +290,7 @@ function vHome(){
   const pct=Math.round(ci.rate*100),wcls=pct>=c.warn2?'warn2':pct>=c.warn1?'warn1':'';
   const[pa,pb]=pvdAmt();
   let banners='';
+  if(!isApp()&&location.protocol==='https:')banners+=DEFER?`<div class="banner"><div><strong>アプリとしてインストール</strong><p>アドレスバーなしの全画面で使えます</p></div><button data-act="install">インストール</button></div>`:`<div class="banner"><div><strong>アドレスバーなしで使うには</strong><p>Chromeの「︙」→「アプリをインストール」を選び、ホーム画面のアイコンから開いてください</p></div></div>`;
   if(t>=pd&&!S.paid[ym(t)])banners+=`<div class="banner"><div><strong>給料日です(${md(pd)})</strong><p>給与を記録すると PVD ${fmt(pa+pb)} も加算します</p></div><button data-act="salary">給与を記録</button></div>`;
   if(ci.due>0)banners+=`<div class="banner"><div><strong>カード返済 ${fmt(ci.due)}</strong><p>${md(ci.dueDate)} 引き落とし${t>ci.dueDate?'(期限を過ぎています)':''}</p></div><button data-act="repay">返済を記録</button></div>`;
   if(ST.mode==='local'&&TX.length&&(!S.lastBackup||(Date.parse(t)-Date.parse(S.lastBackup))/864e5>=30))banners+=`<div class="banner"><div><strong>バックアップのおすすめ</strong><p>${S.lastBackup?'前回 '+esc(S.lastBackup):'まだ一度も保存していません'}</p></div><button data-act="fexport">保存する</button></div>`;
@@ -504,6 +505,7 @@ const A={
 function applyBackup(d){if(!d||d.app!=='baht-kakeibo'||!d.state)return toast('このアプリのバックアップではありません');
     confirmBox('今のデータを置き換えて復元しますか?','復元する',()=>{S=d.state;TX=Array.isArray(d.tx)?d.tx:[];touch(['state',...new Set(TX.map(t=>'tx-'+ym(t.date)))]);closeSheet();UI.tab='home';render();toast('復元しました')})}
 const A2={
+  install:async()=>{if(!DEFER)return;DEFER.prompt();try{await DEFER.userChoice}catch(e){}DEFER=null;render()},
   reset:()=>confirmBox('すべてのデータを消去します。元に戻せません。','消去する',async()=>{const months=S?.months||[];S=null;TX=[];clearTimeout(ST.timer);ST.dirty.clear();
     if(ST.mode==='db'){try{await ST.col.doc('state').set({state:null});for(const m of months)await ST.col.doc('tx-'+m).delete()}catch(e){}}else{try{localStorage.removeItem(LS)}catch(e){}}
     UI.tab='home';render()}),
@@ -521,6 +523,9 @@ $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dlg').classLis
 document.addEventListener('input',e=>{const b=e.target.dataset?.b;if(b&&E)E[b]=e.target.value;if(e.target.id==='q'){UI.q=e.target.value;const pos=e.target.selectionStart;vHist();const q=$('#q');q.focus();try{q.setSelectionRange(pos,pos)}catch(_){}}});
 document.addEventListener('change',e=>{const c=e.target.dataset?.c;if(c&&E)E[c]=e.target.checked;const b=e.target.dataset?.b;if(b&&E){E[b]=e.target.value;if(b==='date'&&E.type==='income'&&E.cat==='salary'&&!E.id)renderEntry()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#dlg').classList.contains('open'))$('#dlg').classList.remove('open');else if($('#wrap').classList.contains('open'))closeSheet()}if(e.key==='Enter'&&E&&e.target.tagName==='INPUT'){e.preventDefault();saveEntry()}});
+let DEFER=null;const isApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e;if(S&&S.setup&&UI.tab==='home')render()});
+window.addEventListener('appinstalled',()=>{DEFER=null;toast('インストールしました。ホーム画面のアイコンから開いてください');if(S&&S.setup)render()});
 let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 boot();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window){navigator.serviceWorker.register('sw.js').catch(()=>{})}
