@@ -145,6 +145,9 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
 .tfig{position:relative;height:210px;margin:4px -4px 6px}.tfig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .tleg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-bottom:2px}.tleg i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .tdet{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}.tdet .set{padding:8px 0;min-height:0}
+.ai{font-size:14.5px;line-height:1.7}.ai h4{font-size:14px;margin:14px 0 4px;color:var(--pri-t)}.ai h4:first-child{margin-top:0}.ai ul,.ai ol{margin:0;padding-left:1.3em}.ai li{margin:2px 0}.ai p{margin:4px 0}
+.aimeta{font-size:12px;color:var(--mut);margin:10px 0 0}.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+.fld textarea.plain{font-family:inherit;font-size:15px;min-height:150px}
 </style>
 </head>
 <body>
@@ -363,8 +366,9 @@ function vStats(){
   <div class="card"><div class="ch"><h2>総資産の推移</h2><span>月末時点・直近12か月</span></div>
    <div class="tleg"><span><i style="background:var(--pri-t)"></i>総資産</span><span><i style="background:var(--amb)"></i>純資産(総資産 − カード残債)</span></div>
    <div class="tfig" id="trend"></div><div class="tdet" id="trendd"></div></div>
+  <div class="card" id="aicard"></div>
   <div class="card"><div class="ch"><h2>${mo}月の収支</h2></div><div class="trio"><div>収入<b class="pos">${esc(fmt(inc))}</b></div><div>支出<b>${esc(fmt(exp))}</b></div><div>差額<b class="${inc-exp<0?'neg':''}">${esc(fmt(inc-exp,true))}</b></div></div></div>`;
-  drawTrend();
+  drawTrend();drawAI();
 }
 // ---------- asset trend ----------
 function assetSeries(){
@@ -406,6 +410,110 @@ function drawTrend(){
    <div class="set"><span>カード残債<small>分割の未請求元金を含む</small></span><b>${esc(fmt(-sel.card))}</b></div>
    <div class="set"><span><strong>純資産</strong></span><b style="color:var(--amb)">${esc(fmt(sel.net))}</b></div>`;
 }
+// ---------- AI advisor (Gemini) ----------
+const AIK='baht-gemini-key';
+const aiKey=()=>{try{return localStorage.getItem(AIK)||''}catch(e){return''}};
+const MODELS=[['gemini-flash-latest','Gemini Flash(最新版・おすすめ)'],['gemini-flash-lite-latest','Gemini Flash-Lite(最新版・軽量)'],['gemini-2.5-flash','Gemini 2.5 Flash'],['gemini-2.5-flash-lite','Gemini 2.5 Flash-Lite']];
+let AIBUSY=false,AIERR='';
+const AISYS=`あなたは「資産形成プロジェクトの参謀」です。タイ在住の会社員(通貨はタイバーツ)が、次のゴールを上から順に達成するのを支援します。
+ゴール: 1) 月収10万バーツ(給与+副業) 2) 資産1000万バーツ 3) FIRE(年間生活費×25の資産)
+作戦(4フェーズ): フェーズ0 土台づくり(支出の見える化、生活防衛資金3〜6か月分、PVDマッチング最大化、高金利借金の返済) / フェーズ1 収入アップ(昇給・転職・副業で積立を月3万バーツ以上に) / フェーズ2 資産1000万バーツ(低コストインデックスの自動積立、税制優遇の活用) / フェーズ3 FIRE(サイドFIREを経てFIRE)。各フェーズの次に進む条件を満たすまで、次のフェーズを勧めない。
+守るルール:
+- 数値はアプリがコードで計算済みのものだけを使う。自分で新しい計算や暗算はしない。引用するときは「アプリの試算では」と書く。
+- 税制・金利・商品・手数料など変わりうる情報は、確認できないので具体的な数字を断定せず「最新情報は要確認(未確認)」と書く。
+- 個別株・暗号資産・レバレッジ・「必ず儲かる」話は勧めない。
+- 税理士・ファイナンシャルアドバイザーではない。大きな決断の前には専門家への確認を促す。
+- 計画から外れていても責めない。次にやることを1つだけ指摘する。
+- 記録期間が短いときは、データが少ないことを踏まえて断定を避ける。
+- 日本語で、結論を最初に書く。全体で600字程度。
+出力形式(Markdown、見出しは##):
+## 結論
+## 現在のフェーズ
+## ゴールまでの試算
+## 気になる点
+## 今月やる3つ
+## 支出の削減候補(効果の大きい順に3つ)
+## 教えてほしいこと(プロフィールに空欄があるときだけ、3つまで)`;
+function yearsTo(target,start,monthly,rate){if(start>=target)return 0;let v=start;const r=rate/12;for(let k=1;k<=1200;k++){v=v*(1+r)+monthly;if(v>=target)return k/12}return null}
+const yrs=v=>v===null?'今のペースでは100年以内に到達しない':v===0?'達成済み':v.toFixed(1)+'年';
+function aiContext(){
+  const t=today(),cm=ym(t),[y,m]=ymP(t);
+  const past=[1,2,3].map(k=>ymStr(...addM(y,m,-k))).filter(k=>k>=ym(S.start));
+  const tot=k=>monthTotals(k);
+  const base=past.length?past:[cm];
+  const avgInc=Math.round(sum(base,k=>tot(k).inc)/base.length),avgExp=Math.round(sum(base,k=>tot(k).exp)/base.length);
+  const ci=cardInfo(),liquid=sum(S.accounts.filter(a=>a.type==='cash'||a.type==='bank'),a=>bal(a.id)),pvd=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id));
+  const net=sum(S.accounts,a=>bal(a.id))-ci.unbilled,comp=Math.round(pvd*S.pvd.companyRatio/100),[pa,pb]=pvdAmt();
+  const save=avgInc-avgExp,contrib=Math.max(0,save)+pa+pb;
+  const fireT=avgExp*12*25;
+  const cats=k=>{const r={};TX.forEach(x=>{if(x.type==='expense'&&ym(x.date)===k){const c=catOf('expense',x.cat);const n=(c?c.name:'未分類')+(x.sub?'・'+x.sub:'');r[n]=(r[n]||0)+x.amount}});return Object.entries(r).sort((a,b)=>b[1]-a[1]).slice(0,10)};
+  const days=Math.round((Date.parse(t)-Date.parse(S.start))/864e5)+1;
+  const L=[];
+  L.push(`# 家計データ(${t}時点、アプリが計算済み)`);
+  L.push(`- 記録開始: ${S.start}(${days}日目)${past.length?'':'。完了した月がまだないため、平均は今月(途中)の値'}`);
+  L.push(`- 平均の月収入(記録ベース、手取り): ${fmt(avgInc)} / 平均の月支出: ${fmt(avgExp)} / 差額: ${fmt(save,true)}(対象: ${base.join(', ')})`);
+  L.push(`- 今月(${cm}、途中): 収入 ${fmt(tot(cm).inc)} / 支出 ${fmt(tot(cm).exp)}`);
+  L.push(`- 使えるお金(現金+銀行): ${fmt(liquid)} → 生活防衛資金は平均支出の ${avgExp?(liquid/avgExp).toFixed(1)+'か月分':'算出不可(支出データなし)'}`);
+  L.push(`- PVD本人分: ${fmt(pvd)} / 会社拠出の想定(本人分の${S.pvd.companyRatio}%): ${fmt(comp)} / 満了時想定: ${fmt(pvd+comp)}`);
+  L.push(`- PVD毎月の拠出: 本人 ${fmt(pa)}(基本給 ${fmt(S.pvd.base)} の ${S.pvd.selfRate}%)+ 会社 ${fmt(pb)}`);
+  L.push(`- カード: 上限 ${fmt(S.card.limit)} / 利用額 ${fmt(ci.used)}(利用率 ${Math.round(ci.rate*100)}%)/ 次回返済 ${fmt(ci.due)}(${ci.dueDate})`);
+  const act=S.inst.filter(i=>i.count>0);
+  L.push(`- キャッシング分割: ${act.length?act.map(i=>`${i.name} 残り元金${fmt(i.remain)}・残り${i.count}回・手数料月${fmt(i.fee)}`).join(' / ')+'。手数料は当初元金に対し月0.74%の定額(高金利の借入として扱う)':'なし'}`);
+  L.push(`- 純資産(PVD本人分を含み、カード残債を引いた額): ${fmt(net)}`);
+  L.push(`# ゴール試算(アプリがコードで計算。毎月の積立 = 平均差額(0未満は0)+ PVD本人・会社拠出 = ${fmt(contrib)}、開始額 = 純資産)`);
+  L.push(`- ゴール1 月収10万バーツ: 現在の平均月収入 ${fmt(avgInc)}(手取り)。達成まであと ${fmt(Math.max(0,10000000-avgInc))}`);
+  L.push(`- ゴール2 資産1000万バーツ: 年利4%で ${yrs(yearsTo(1000000000,net,contrib,.04))} / 年利6%で ${yrs(yearsTo(1000000000,net,contrib,.06))}`);
+  L.push(`- ゴール3 FIRE(目標 ${avgExp?fmt(fireT):'算出不可'} = 平均月支出×12×25): ${avgExp?`年利4%で ${yrs(yearsTo(fireT,net,contrib,.04))} / 年利6%で ${yrs(yearsTo(fireT,net,contrib,.06))}`:'支出データなし'}`);
+  L.push(`# 支出の内訳(大きい順)`);
+  [...new Set([...base,cm])].forEach(k=>{const c=cats(k);L.push(`- ${k}: ${c.length?c.map(([n,v])=>`${n} ${fmt(v)}`).join(' / '):'記録なし'}`)});
+  L.push(`# 私の現状(本人の入力)`);
+  L.push(S.ai&&S.ai.profile?S.ai.profile:'未入力(年齢、国籍・ビザ、帰国予定、職種・スキル・言語、副業に使える時間、リスク許容度)');
+  return L.join('\n');
+}
+function mdRender(t){
+  const out=[];let list=null;
+  const inline=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  const close=()=>{if(list){out.push(`</${list}>`);list=null}};
+  for(const raw of String(t).split('\n')){const l=raw.trim();
+    if(!l){close();continue}
+    let mm;
+    if(mm=l.match(/^#{1,6}\s+(.*)/)){close();out.push(`<h4>${inline(mm[1])}</h4>`)}
+    else if(mm=l.match(/^[-*・]\s+(.*)/)){if(list!=='ul'){close();out.push('<ul>');list='ul'}out.push(`<li>${inline(mm[1])}</li>`)}
+    else if(mm=l.match(/^\d+[.)]\s+(.*)/)){if(list!=='ol'){close();out.push('<ol>');list='ol'}out.push(`<li>${inline(mm[1])}</li>`)}
+    else{close();out.push(`<p>${inline(l)}</p>`)}}
+  close();return out.join('');
+}
+function drawAI(){
+  const el=$('#aicard');if(!el)return;S.ai=S.ai||{};
+  const last=S.ai.last;
+  el.innerHTML=`<div class="ch"><h2>AIアドバイザー</h2><span>Gemini</span></div>
+  ${!aiKey()?`<p class="hint" style="margin:0 0 10px">資産形成の参謀として、今の家計データにコメントします。使うにはGoogle AI StudioでGeminiのAPIキー(無料枠)を作り、設定してください。</p><button class="btn" data-act="aikey">APIキーを設定</button>`:
+  `${AIBUSY?`<p class="hint" style="margin:0"><span class="spin"></span>家計データを読んでいます…</p>`:''}
+   ${AIERR?`<p class="hint neg" style="margin:0 0 8px">${esc(AIERR)}</p>`:''}
+   ${last&&!AIBUSY?`<div class="ai">${mdRender(last.text)}</div><p class="aimeta">${esc(last.at)} · ${esc(last.model)} · AIの意見です。大きな決断の前には専門家に確認してください。</p>`:''}
+   ${!last&&!AIBUSY?'<p class="hint" style="margin:0 0 10px">ボタンを押すと、収支・資産・カード・PVD・ゴールまでの試算をもとにコメントします。</p>':''}
+   <button class="btn${last?' ghost':''}" data-act="aiask" ${AIBUSY?'disabled':''}>${last?'新しいコメントをもらう':'コメントをもらう'}</button>`}`;
+}
+async function aiAsk(){
+  const key=aiKey();if(!key)return A.aikey();
+  if(!navigator.onLine){AIERR='オフラインです。ネットにつながってから試してください';return drawAI()}
+  AIBUSY=true;AIERR='';drawAI();
+  const body={systemInstruction:{parts:[{text:AISYS}]},contents:[{role:'user',parts:[{text:aiContext()}]}],generationConfig:{temperature:.5,maxOutputTokens:3000}};
+  const first=S.ai.model||'gemini-flash-latest',list=[first,...['gemini-flash-lite-latest','gemini-2.5-flash'].filter(x=>x!==first)];
+  let text='',used='',err='';
+  for(const m of list){
+    try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){text=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();if(text){used=m;break}err='回答が空でした';continue}
+      const msg=(j.error&&j.error.message)||'';
+      if(r.status===400&&/api key/i.test(msg)||r.status===401||r.status===403){err='APIキーが正しくないか、使えない状態です。設定を確認してください';break}
+      err=r.status===429?'無料枠の利用上限に達しました。時間をおいて試してください':`エラー(${r.status})${msg?': '+msg.slice(0,120):''}`;
+    }catch(e){err='通信できませんでした';}
+  }
+  AIBUSY=false;
+  if(text){S.ai.last={text,model:used,at:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};touch(['state']);AIERR=''}else AIERR=err||'コメントを取得できませんでした';
+  drawAI();
+}
 function vSet(){
   const ci=cardInfo(),[pa,pb]=pvdAmt();
   const sec=(t,body)=>`<section class="card"><div class="ch"><h2>${t}</h2></div>${body}</section>`;
@@ -417,6 +525,7 @@ function vSet(){
   ${sec('お気に入り',S.favs.map((f,i)=>`<div class="set"><span>${esc(f.name)}<small>${esc(fmt(f.amount))} · ${esc(catOf(f.type,f.cat)?.name||'')} · ${esc(accName(f.acct))}</small></span><span class="mini"><button data-act="fmv" data-i="${i}" data-d="-1" aria-label="上へ">↑</button><button data-act="fmv" data-i="${i}" data-d="1" aria-label="下へ">↓</button><button data-act="fdel" data-i="${i}" aria-label="削除">×</button></span></div>`).join('')||'<div class="hint" style="margin:0">記録の入力画面で「お気に入りに追加」にチェックすると、ここに並びます。</div>')}
   ${sec('カテゴリー',`<button class="set" data-act="ecat" data-v="expense"><span>支出カテゴリー<small>${S.cats.expense.length}件</small></span><b>›</b></button><button class="set" data-act="ecat" data-v="income"><span>収入カテゴリー<small>${S.cats.income.length}件</small></span><b>›</b></button>`)}
   ${sec('ロック',`<button class="set" data-act="pinchange"><span>パスコードを変更<small>4桁の数字</small></span><b>›</b></button>${bioOK()?`<button class="set" data-act="biotoggle"><span>指紋で解除<small>${S.lock&&S.lock.cred?'うまくいかないときはパスコードで解除':'オンにすると、まず指紋で解除します'}</small></span><b>${S.lock&&S.lock.cred?'オン':'オフ'}</b></button>`:''}<button class="set" data-act="lock"><span>今すぐロック<small>アプリを1分以上離れると自動でロックします</small></span><b>›</b></button>`)}
+  ${sec('AIアドバイザー',`<button class="set" data-act="aikey"><span>Gemini APIキー<small>${aiKey()?'設定済み(この端末だけに保存)':'未設定'}</small></span><b>›</b></button><button class="set" data-act="aiprof"><span>私の現状(プロフィール)<small>${S.ai&&S.ai.profile?esc(S.ai.profile.slice(0,30))+(S.ai.profile.length>30?'…':''):'年齢・ビザ・スキルなど。未入力でも使えます'}</small></span><b>›</b></button>`)}
   ${sec('データ',`<div class="hint" style="margin:0 0 10px">保存先: ${ST.mode==='db'?'Claude上のあなた専用の保存領域(他の人には見えません)':'このスマホの中だけ(定期的にファイルへバックアップしてください)'}</div><button class="btn ghost" data-act="fexport">バックアップをファイルに保存</button><button class="btn ghost" data-act="fimport">ファイルから復元</button><button class="btn ghost" data-act="backup">バックアップをコピー</button><button class="btn ghost" data-act="restore">バックアップから復元</button><button class="btn danger" data-act="reset">すべてのデータを消去</button>`)}`;
 }
 // ---------- setup ----------
@@ -504,7 +613,7 @@ let FORM=null;
 function openForm(title,fields,onSave,onDelete){
   FORM={fields,onSave,onDelete};
   openSheet(`<div class="sh"><h3>${esc(title)}</h3><button class="x" data-act="close" aria-label="閉じる">×</button></div>
-  ${fields.map((f,i)=>`<div class="fld"><label class="lbl" for="ff${i}">${esc(f.label)}</label>${f.type==='select'?`<select id="ff${i}">${f.options.map(([v,l])=>`<option value="${esc(v)}"${v===f.value?' selected':''}>${esc(l)}</option>`).join('')}</select>`:
+  ${fields.map((f,i)=>`<div class="fld"><label class="lbl" for="ff${i}">${esc(f.label)}</label>${f.type==='textarea'?`<textarea class="plain" id="ff${i}" placeholder="${esc(f.ph||'')}">${esc(f.value||'')}</textarea>`:f.type==='select'?`<select id="ff${i}">${f.options.map(([v,l])=>`<option value="${esc(v)}"${v===f.value?' selected':''}>${esc(l)}</option>`).join('')}</select>`:
    `<input id="ff${i}" ${f.type==='money'||f.type==='number'?'inputmode="decimal"':''} type="${f.type==='month'?'month':'text'}" value="${esc(f.type==='money'?inAmt(f.value):f.value??'')}" placeholder="${esc(f.ph||'')}">`}</div>${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`).join('')}
   <button class="btn" data-act="fsave">保存</button>${onDelete?'<button class="btn danger" data-act="fdelete">削除</button>':''}`);
 }
@@ -526,6 +635,12 @@ const A={
   close:closeSheet,
   mon:el=>{const k=el.dataset.k,[y,m]=ymP(UI[k]),[ny,nm]=addM(y,m,Number(el.dataset.d));UI[k]=ymStr(ny,nm);UI.open=null;render()},
   st:el=>{UI.st=el.dataset.v;UI.open=null;render()},
+  aiask:()=>{S.ai=S.ai||{};if(S.ai.consent)return aiAsk();
+    $('#dlgs').innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 8px">Geminiに送る内容</h3><p style="font-size:14px;margin:0 0 10px">収支・資産・カード・PVDの集計値、カテゴリー別の支出額、プロフィール欄の文章をGoogleのGemini APIに送ります。品名・メモ・個々の記録は送りません。</p><p class="hint" style="margin:0 0 14px">無料枠では、送った内容と回答がGoogleの製品の改善に使われ、人が読むこともあります。</p><button class="btn" id="dy">同意して送る</button><button class="btn ghost" id="dn">キャンセル</button>`;
+    $('#dlg').classList.add('open');$('#dy').onclick=()=>{$('#dlg').classList.remove('open');S.ai.consent=true;touch(['state']);aiAsk()};$('#dn').onclick=()=>$('#dlg').classList.remove('open')},
+  aikey:()=>{S.ai=S.ai||{};openForm('Gemini APIキー',[{k:'key',label:'APIキー',type:'text',value:aiKey(),ph:'AIza…',hint:'Google AI Studio(aistudio.google.com)の「Get API key」で作成できます。キーはこのスマホの中だけに保存し、バックアップにも含めません。'},{k:'model',label:'モデル',type:'select',value:S.ai.model||'gemini-flash-latest',options:MODELS,hint:'無料枠で使えるモデルと回数はAI Studioで確認できます。使えないときは自動で別のモデルを試します。'}],
+    v=>{try{v.key?localStorage.setItem(AIK,v.key):localStorage.removeItem(AIK)}catch(e){}S.ai.model=v.model;touch(['state'])})},
+  aiprof:()=>{S.ai=S.ai||{};openForm('私の現状',[{k:'profile',label:'AIアドバイザーに伝えること',type:'textarea',value:S.ai.profile||'',ph:'例:\n年齢: 38\n国籍・ビザ: 日本 / ノンB・ワークパーミット\n帰国予定: 未定\n職種・スキル・言語: 営業、日本語・英語・タイ語(日常会話)\n副業に使える時間: 週5時間\nリスク許容度: 中'}],v=>{S.ai.profile=v.profile;touch(['state'])})},
   amon:el=>{UI.am=el.dataset.m;drawTrend()},
   sopen:el=>{UI.open=UI.open===el.dataset.id?null:el.dataset.id;render()},
   edit:el=>{const t=TX.find(x=>x.id===el.dataset.id);if(!t)return;if(['expense','income','transfer'].includes(t.type))openEntry({id:t.id,type:t.type,amount:inAmt(t.amount),cat:t.cat,sub:t.sub||'',from:t.from,to:t.to,date:t.date,item:t.item||'',memo:t.memo||''});else openOther(t)},
