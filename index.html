@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d2bd8">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Baht家計簿</title>
+<title>Asset Management</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -148,6 +148,13 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
 .ai{font-size:14.5px;line-height:1.7}.ai h4{font-size:14px;margin:14px 0 4px;color:var(--pri-t)}.ai h4:first-child{margin-top:0}.ai ul,.ai ol{margin:0;padding-left:1.3em}.ai li{margin:2px 0}.ai p{margin:4px 0}
 .aimeta{font-size:12px;color:var(--mut);margin:10px 0 0}.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
 .fld textarea.plain{font-family:inherit;font-size:15px;min-height:150px}
+.gear{border:0;background:rgba(255,255,255,.16);color:#fff;width:38px;height:38px;border-radius:12px;display:grid;place-items:center}.gear svg{width:20px;height:20px}
+.acc{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.acc .amt-r{font-size:17px}.acctot{display:flex;justify-content:space-between;padding-top:10px;font-size:13px;color:var(--mut)}.acctot b{font:700 17px "Inter Tight",sans-serif;color:var(--ink)}
+.pi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.pi:last-child{border-bottom:0}.pi .amt-r{grid-row:span 2;align-self:center;text-align:right}.pi .amt-r small{display:block;font:500 11.5px "Noto Sans JP",sans-serif;color:var(--mut)}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;margin-right:6px;vertical-align:1px;background:var(--sf2);color:var(--mut)}.badge.must{background:color-mix(in srgb,var(--cor) 18%,transparent);color:var(--cor)}.badge.want{background:var(--pri-s);color:var(--pri-t)}
+.pi.done .t1{text-decoration:line-through;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -157,7 +164,7 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(5
   <button class="tab" data-act="tab" data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>履歴</button>
   <button class="fab" data-act="add" aria-label="記録する"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="tab" data-act="tab" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20.5 13A8.5 8.5 0 1 1 11 3.5V13z"/><path d="M14.5 3.6a8.5 8.5 0 0 1 6 6H14.5z"/></svg>統計</button>
-  <button class="tab" data-act="tab" data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg>設定</button>
+  <button class="tab" data-act="tab" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>買い物</button>
 </nav>
 <div class="wrap" id="wrap"><div class="sheet" id="sheet"></div></div>
 <div class="wrap" id="dlg"><div class="sheet" id="dlgs"></div></div>
@@ -194,11 +201,11 @@ function defaultState(){
     inst:[],
     cats:{expense:mk([['food','食費','#ff6f59',['スーパー','コンビニ','外食','カフェ','デリバリー']],['daily','日用品','#e8930c',['洗剤','生活雑貨','ドラッグストア']],['trans','交通','#1d2bd8',['BTS/MRT','タクシー・Grab','ガソリン','駐車場']],['home','住まい','#6c4bd8',['家賃','管理費','家具・家電']],['util','水道光熱','#0f9bb5',['電気','水道','ガス']],['comm','通信','#3d7bff',['携帯','インターネット','サブスク']],['fashion','衣服・美容','#e2509a',['服','靴','美容院','マッサージ']],['health','健康・医療','#2aa876',['病院','薬','ジム']],['fun','娯楽・交際','#ff9a3d',['飲み会','趣味','イベント','プレゼント']],['travel','旅行','#009c9c',['航空券','ホテル','一時帰国']],['edu','教育','#8a6d3b',['書籍','タイ語レッスン']],['tax','税金・手続き','#5b6075',['ビザ','ワークパーミット','保険']],['other','その他','#9a9eb3',['利息・手数料','その他']]]),
       income:mk([['salary','給与','#1d2bd8',['基本給','残業代','手当']],['bonus','賞与','#6c4bd8',['ボーナス']],['side','副業','#0f9bb5',['外注','販売']],['invest','投資','#2aa876',['利息','配当']],['misc','臨時収入','#e8930c',['立替の精算','返金','その他']]])},
-    favs:[],last:{},paid:{},salaryNet:0,months:[]};
+    favs:[],plans:[],last:{},paid:{},salaryNet:0,months:[]};
 }
 
 let S=null,TX=[];
-const UI={tab:'entry',hm:ym(today()),q:'',sm:ym(today()),st:'expense',open:null};
+const UI={pt:'short',tab:'entry',hm:ym(today()),q:'',sm:ym(today()),st:'expense',open:null};
 // ---------- storage ----------
 const LS='baht-kakeibo-v1';
 const ST={mode:'local',col:null,dirty:new Set(),busy:new Set(),timer:0};
@@ -282,7 +289,7 @@ function render(){
   if(!S||!S.setup){$('#tabs').hidden=true;return vSetup()}
   $('#tabs').hidden=false;
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===UI.tab));
-  ({entry:vEntry,home:vHome,hist:vHist,stats:vStats,set:vSet})[UI.tab]();
+  ({entry:vEntry,home:vHome,hist:vHist,stats:vStats,set:vSet,plan:vPlan})[UI.tab]();
 }
 function txRow(t){
   let col='#9a9eb3',ch='・',title,sub,cls='';
@@ -290,6 +297,7 @@ function txRow(t){
   else if(t.type==='transfer'){ch='⇄';col='#5b6075';title=t.item||'振替';sub=accName(t.from)+' → '+accName(t.to)}
   else if(t.type==='instbill'){ch='分';col='#8b93ff';title=t.item;sub='分割の請求(元金) · '+accName(t.from)}
   else if(t.type==='pvd'){ch='P';col='#2aa876';title=t.item||'PVD拠出';sub=accName(t.to)}
+  else if(acc(t.to)?.type==='pvd'){ch='P';col='#2aa876';title=t.item||'PVD元金調整';sub='PVD元金の調整 · '+accName(t.to)}
   else{ch='±';col='#9a9eb3';title=t.item||'残高調整';sub='使途不明金・調整 · '+accName(t.to)}
   const v=t.type==='expense'?-t.amount:t.type==='income'?t.amount:t.type==='adjust'?t.amount:0;
   if(t.type==='income')cls='pos';
@@ -314,10 +322,13 @@ function vHome(){
   if(ST.mode==='local'&&TX.length&&(!S.lastBackup||(Date.parse(t)-Date.parse(S.lastBackup))/864e5>=30))banners+=`<div class="banner"><div><strong>バックアップのおすすめ</strong><p>${S.lastBackup?'前回 '+esc(S.lastBackup):'まだ一度も保存していません'}</p></div><button data-act="fexport">保存する</button></div>`;
   const recent=[...TX].sort((a,b)=>b.date.localeCompare(a.date)||(b.id>a.id?1:-1)).slice(0,6);
   view().innerHTML=`
-  <section class="cover"><div class="brand"><b>Baht家計簿</b><span>${y}年${m}月${Number(t.slice(8))}日(${WD[new Date().getDay()]})</span></div>
-   <div class="label" style="margin-top:22px">純資産</div><div class="big">${esc(fmt(net))}</div>${comp>0?`<div class="subbig">PVD満了時の想定を含めると ${esc(fmt(net+comp))}</div>`:''}
+  <section class="cover"><div class="brand"><b>Asset Management</b><button class="gear" data-act="tab" data-v="set" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg></button></div>
+   <div class="label" style="margin-top:18px">純資産 · ${m}月${Number(t.slice(8))}日(${WD[new Date().getDay()]})</div><div class="big">${esc(fmt(net))}</div>${comp>0?`<div class="subbig">PVD満了時の想定を含めると ${esc(fmt(net+comp))}</div>`:''}
    <div class="split"><div>使えるお金<b>${esc(fmt(liquid))}</b></div><div>PVD(本人分)<b>${esc(fmt(pvd))}</b>${comp>0?`<small>満了時 ${esc(fmt(pvd+comp))}</small>`:''}</div><div>カード残債<b>${esc(fmt(ci.used))}</b></div></div></section>
-  <section class="card lift ${wcls}">
+  <section class="card lift"><div class="ch"><h2>口座残高</h2><span>タップで残高を調整</span></div>
+   ${S.accounts.filter(a=>!a.hidden&&(a.type==='bank'||a.type==='cash')).map(a=>`<button class="acc" data-act="eacc" data-id="${esc(a.id)}"><span class="dot" style="background:${a.type==='bank'?'var(--pri)':'#2aa876'}">${a.type==='bank'?'銀':'現'}</span><span><div class="t1">${esc(a.name)}</div><div class="t2">${ATYPE[a.type]}</div></span><span class="amt-r ${bal(a.id)<0?'neg':''}">${esc(fmt(bal(a.id)))}</span></button>`).join('')}
+   <div class="acctot"><span>合計(使えるお金)</span><b>${esc(fmt(liquid))}</b></div></section>
+  <section class="card ${wcls}">
    <div class="ch"><h2>カード利用状況</h2><span>${(()=>{const d=new Date(...ymP(ci.start).map((v,i)=>i===1?v-1:v));d.setDate(d.getDate()+1);return md(ymd(d))})()}〜${md(ci.end)}</span></div>
    <div style="display:flex;justify-content:space-between;align-items:end;gap:10px"><div><div class="t2">利用可能額</div><div class="avail">${esc(fmt(ci.avail))}</div></div><div style="text-align:right"><div class="t2">利用率</div><div class="avail pct">${pct}%</div></div></div>
    <div class="meter" role="img" aria-label="利用率${pct}%"><i style="width:${w(ci.cur)}%;background:var(--pri)"></i><i style="width:${w(ci.prev)}%;background:color-mix(in srgb,var(--pri) 55%,var(--sf))"></i><i style="width:${w(ci.unbilled)}%;background:color-mix(in srgb,var(--pri) 25%,var(--sf))"></i></div>
@@ -494,26 +505,95 @@ function drawAI(){
    ${!last&&!AIBUSY?'<p class="hint" style="margin:0 0 10px">ボタンを押すと、収支・資産・カード・PVD・ゴールまでの試算をもとにコメントします。</p>':''}
    <button class="btn${last?' ghost':''}" data-act="aiask" ${AIBUSY?'disabled':''}>${last?'新しいコメントをもらう':'コメントをもらう'}</button>`}`;
 }
-async function aiAsk(){
-  const key=aiKey();if(!key)return A.aikey();
-  if(!navigator.onLine){AIERR='オフラインです。ネットにつながってから試してください';return drawAI()}
-  AIBUSY=true;AIERR='';drawAI();
-  const body={systemInstruction:{parts:[{text:AISYS}]},contents:[{role:'user',parts:[{text:aiContext()}]}],generationConfig:{temperature:.5,maxOutputTokens:3000}};
-  const first=S.ai.model||'gemini-flash-latest',list=[first,...['gemini-flash-lite-latest','gemini-2.5-flash'].filter(x=>x!==first)];
-  let text='',used='',err='';
+async function gemini(sys,ctx){
+  const key=aiKey();if(!key)throw new Error('APIキーが未設定です');
+  if(!navigator.onLine)throw new Error('オフラインです。ネットにつながってから試してください');
+  const body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:ctx}]}],generationConfig:{temperature:.5,maxOutputTokens:3000}};
+  const first=(S.ai&&S.ai.model)||'gemini-flash-latest',list=[first,...['gemini-flash-lite-latest','gemini-2.5-flash'].filter(x=>x!==first)];
+  let err='';
   for(const m of list){
     try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
       const j=await r.json().catch(()=>({}));
-      if(r.ok){text=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();if(text){used=m;break}err='回答が空でした';continue}
+      if(r.ok){const text=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();if(text)return{text,model:m};err='回答が空でした';continue}
       const msg=(j.error&&j.error.message)||'';
-      if(r.status===400&&/api key/i.test(msg)||r.status===401||r.status===403){err='APIキーが正しくないか、使えない状態です。設定を確認してください';break}
+      if(r.status===400&&/api key/i.test(msg)||r.status===401||r.status===403)throw new Error('APIキーが正しくないか、使えない状態です。設定を確認してください');
       err=r.status===429?'無料枠の利用上限に達しました。時間をおいて試してください':`エラー(${r.status})${msg?': '+msg.slice(0,120):''}`;
-    }catch(e){err='通信できませんでした';}
+    }catch(e){if(e.message&&e.message.startsWith('APIキー'))throw e;err=err||'通信できませんでした'}
   }
-  AIBUSY=false;
-  if(text){S.ai.last={text,model:used,at:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};touch(['state']);AIERR=''}else AIERR=err||'コメントを取得できませんでした';
-  drawAI();
+  throw new Error(err||'コメントを取得できませんでした');
 }
+const nowStamp=()=>new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function aiAsk(){
+  if(!aiKey())return A.aikey();
+  AIBUSY=true;AIERR='';drawAI();
+  try{const r=await gemini(AISYS,aiContext());S.ai.last={text:r.text,model:r.model,at:nowStamp()};touch(['state'])}catch(e){AIERR=e.message}
+  AIBUSY=false;drawAI();
+}
+// ---------- shopping plan ----------
+const TERMS={short:['短期','1年以内',12],mid:['中期','1〜5年',36],long:['長期','5年以上',84]};
+const NEEDS={must:'必須',want:'欲しい',nice:'あれば嬉しい'};
+function monthsLeft(p){if(p.due&&/^\d{4}-\d{2}$/.test(p.due)){const[y,m]=ymP(p.due),[ty,tm]=ymP(today());return Math.max(1,(y-ty)*12+(m-tm))}return TERMS[p.term][2]}
+const perMonth=p=>Math.round(p.price/monthsLeft(p));
+let PLANBUSY=false,PLANERR='';
+function vPlan(){
+  S.plans=S.plans||[];S.ai=S.ai||{};
+  const open=S.plans.filter(p=>!p.done),done=S.plans.filter(p=>p.done&&p.term===UI.pt);
+  const tot=k=>sum(open.filter(p=>p.term===k),p=>p.price),mon=sum(open,perMonth);
+  const list=open.filter(p=>p.term===UI.pt).sort((a,b)=>Object.keys(NEEDS).indexOf(a.need)-Object.keys(NEEDS).indexOf(b.need)||(a.due||'9999').localeCompare(b.due||'9999'));
+  const item=p=>`<button class="pi${p.done?' done':''}" data-act="eplan" data-id="${esc(p.id)}"><span class="t1"><span class="badge ${esc(p.need)}">${NEEDS[p.need]||''}</span>${esc(p.name)}</span><span class="amt-r">${esc(fmt(p.price))}${p.done?'':`<small>月 ${esc(fmt(perMonth(p)))}</small>`}</span><span class="t2">${p.done?'購入済み':p.due?esc(p.due)+'まで':TERMS[p.term][0]+'(時期未定)'}${p.memo?' · '+esc(p.memo):''}</span></button>`;
+  view().innerHTML=`<div class="top"><h1>買い物リスト</h1><button class="ib" data-act="addplan" aria-label="追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="card"><div class="trio">${Object.entries(TERMS).map(([k,[n,r]])=>`<div>${n}<span style="font-size:11px"> ${r}</span><b>${esc(fmt(tot(k)))}</b></div>`).join('')}</div>
+   <div class="foot" style="margin-top:12px"><span>すべてを予定どおり買うための積立</span><b style="color:var(--ink);font:700 15px 'Inter Tight',sans-serif">月 ${esc(fmt(mon))}</b></div></div>
+  <div class="card"><div class="seg">${Object.entries(TERMS).map(([k,[n]])=>`<button class="${UI.pt===k?'on':''}" data-act="pterm" data-v="${k}">${n}</button>`).join('')}</div>
+   ${list.map(item).join('')||`<div class="empty">${TERMS[UI.pt][0]}(${TERMS[UI.pt][1]})の予定はまだありません<br><button class="btn ghost" data-act="addplan" style="margin-top:12px">追加する</button></div>`}
+   ${done.length?`<details style="margin-top:8px"><summary class="t2" style="padding:8px 0">購入済み ${done.length}件</summary>${done.map(item).join('')}</details>`:''}</div>
+  <div class="card" id="plancard"></div>`;
+  drawPlanAI();
+}
+function drawPlanAI(){
+  const el=$('#plancard');if(!el)return;const last=S.ai.planLast;
+  el.innerHTML=`<div class="ch"><h2>AIの優先順位とコメント</h2><span>Gemini</span></div>
+  ${!aiKey()?`<p class="hint" style="margin:0 0 10px">GeminiのAPIキーを設定すると、家計の状況をふまえて買う順番とコメントを出します。</p><button class="btn" data-act="aikey">APIキーを設定</button>`:
+  `${PLANBUSY?'<p class="hint" style="margin:0"><span class="spin"></span>買い物の計画を見ています…</p>':''}${PLANERR?`<p class="hint neg" style="margin:0 0 8px">${esc(PLANERR)}</p>`:''}
+   ${last&&!PLANBUSY?`<div class="ai">${mdRender(last.text)}</div><p class="aimeta">${esc(last.at)} · ${esc(last.model)} · AIの意見です。</p>`:''}
+   ${!last&&!PLANBUSY?'<p class="hint" style="margin:0 0 10px">短期・中期・長期のリストと家計データから、優先順位と見直し候補を出します。</p>':''}
+   <button class="btn${last?' ghost':''}" data-act="planask" ${PLANBUSY||!(S.plans||[]).some(p=>!p.done)?'disabled':''}>${last?'もう一度見てもらう':'優先順位をつけてもらう'}</button>`}`;
+}
+const PLANSYS=`あなたは「資産形成プロジェクトの参謀」として、タイ在住の会社員(通貨はタイバーツ)の「将来の買い物リスト」に優先順位をつけます。
+前提のゴールと作戦: ゴールは 1) 月収10万バーツ 2) 資産1000万バーツ 3) FIRE。フェーズ0(土台づくり: 支出の見える化、生活防衛資金3〜6か月分、PVDマッチング最大化、高金利借金の返済)を満たすまでは、資産を減らす買い物より土台づくりを優先する。
+判断の観点: 必要度(必須/欲しい/あれば嬉しい)、時期、毎月の積立が家計の余力(平均差額)に収まるか、生活防衛資金と高金利の借入への影響、安く済ませる・時期をずらす・やめる選択肢。
+守るルール:
+- 数値はアプリがコードで計算済みのものだけを使う。自分で新しい計算はしない。引用するときは「アプリの試算では」と書く。
+- 価格・金利・商品など変わりうる情報は断定せず「要確認」と書く。分割払いやローンを安易に勧めない。
+- 責めない。日本語で結論を最初に書く。全体で600字程度。
+出力形式(Markdown、見出しは##):
+## 結論
+## 優先順位(全期間を通した順番。番号付きで「品名 — 理由を1行」)
+## 見直し候補(時期をずらす・安くする・やめる案)
+## 積立の進め方`;
+function planContext(){
+  const open=(S.plans||[]).filter(p=>!p.done);
+  const L=[aiContext(),'# 将来の買い物リスト(アプリが計算済み。月額 = 価格 ÷ 残り月数。時期未定は短期12か月・中期36か月・長期84か月で計算)'];
+  Object.entries(TERMS).forEach(([k,[n,r]])=>{const ps=open.filter(p=>p.term===k);L.push(`## ${n}(${r}): 合計 ${fmt(sum(ps,p=>p.price))}`);ps.forEach(p=>L.push(`- ${p.name}: ${fmt(p.price)} / 必要度 ${NEEDS[p.need]} / 時期 ${p.due||'未定'}(残り${monthsLeft(p)}か月) / 必要な積立 月${fmt(perMonth(p))}${p.memo?' / メモ: '+p.memo:''}`))});
+  L.push(`- すべてを予定どおり買うための積立合計: 月${fmt(sum(open,perMonth))}`);
+  return L.join('\n');
+}
+async function planAsk(){
+  if(!aiKey())return A.aikey();
+  PLANBUSY=true;PLANERR='';drawPlanAI();
+  try{const r=await gemini(PLANSYS,planContext());S.ai.planLast={text:r.text,model:r.model,at:nowStamp()};touch(['state'])}catch(e){PLANERR=e.message}
+  PLANBUSY=false;drawPlanAI();
+}
+function planForm(p){
+  openForm(p?'買い物を編集':'買い物を追加',[{k:'name',label:'品名',type:'text',value:p?.name||'',ph:'例: ノートPC、車、引っ越し'},{k:'price',label:'予算',type:'money',value:p?.price||0},{k:'term',label:'期間',type:'select',value:p?.term||UI.pt,options:Object.entries(TERMS).map(([k,[n,r]])=>[k,`${n}(${r})`])},{k:'due',label:'買いたい時期(任意)',type:'month',value:p?.due||'',hint:'入れると、その月までに必要な毎月の積立を計算します。'},{k:'need',label:'必要度',type:'select',value:p?.need||'want',options:Object.entries(NEEDS)},{k:'memo',label:'メモ(任意)',type:'text',value:p?.memo||''}].concat(p?[{k:'done',label:'状態',type:'select',value:p.done?'1':'0',options:[['0','計画中'],['1','購入済み']]}]:[]),
+  v=>{if(!v.name)return toast('品名を入力してください'),false;if(!(v.price>0))return toast('予算を入力してください'),false;
+    const o=p||{id:'p'+uid()};Object.assign(o,{name:v.name,price:v.price,term:v.term,due:/^\d{4}-\d{2}$/.test(v.due)?v.due:'',need:v.need,memo:v.memo,done:v.done==='1'});
+    if(o.done&&!o.doneAt)o.doneAt=today();if(!o.done)delete o.doneAt;if(!p)S.plans.push(o);UI.pt=o.term;touch(['state'])},
+  p?()=>{S.plans=S.plans.filter(x=>x!==p);touch(['state'])}:null);
+}
+function aiConsent(key,text,fn){S.ai=S.ai||{};if(S.ai[key])return fn();
+  $('#dlgs').innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 8px">Geminiに送る内容</h3><p style="font-size:14px;margin:0 0 10px">${esc(text)}</p><p class="hint" style="margin:0 0 14px">無料枠では、送った内容と回答がGoogleの製品の改善に使われ、人が読むこともあります。</p><button class="btn" id="dy">同意して送る</button><button class="btn ghost" id="dn">キャンセル</button>`;
+  $('#dlg').classList.add('open');$('#dy').onclick=()=>{$('#dlg').classList.remove('open');S.ai[key]=true;touch(['state']);fn()};$('#dn').onclick=()=>$('#dlg').classList.remove('open')}
 function vSet(){
   const ci=cardInfo(),[pa,pb]=pvdAmt();
   const sec=(t,body)=>`<section class="card"><div class="ch"><h2>${t}</h2></div>${body}</section>`;
@@ -521,16 +601,16 @@ function vSet(){
   ${sec('口座と残高',S.accounts.filter(a=>!a.hidden).map(a=>`<button class="set" data-act="eacc" data-id="${esc(a.id)}"><span>${esc(a.name)}<small>${ATYPE[a.type]}</small></span><b>${esc(fmt(a.type==='card'?-ci.owed:bal(a.id)))}</b></button>`).join('')+`<button class="btn ghost" data-act="addacc">口座を追加</button>`)}
   ${sec('クレジットカード',`<button class="set" data-act="ecard"><span>利用上限・締め日<small>締め日 毎月${S.card.closeDay}日 / 返済 同月末日 / 警告 ${S.card.warn1}%・${S.card.warn2}%</small></span><b>${esc(fmt(S.card.limit))}</b></button>`+
     S.inst.map(i=>`<button class="set" data-act="einst" data-id="${esc(i.id)}"><span>${esc(i.name)}<small>${i.count>0?`残り${i.count}回 · 次回 ${esc(i.next)}締め · 月額 ${esc(fmt(i.count===1?i.remain:i.monthly))}+手数料 ${esc(fmt(i.fee))}`:'完済'}</small></span><b>${esc(fmt(i.remain))}</b></button>`).join('')+`<button class="btn ghost" data-act="addinst">キャッシング分割を追加</button>`)}
-  ${sec('PVD',(()=>{const own=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id)),c=Math.round(own*S.pvd.companyRatio/100);return`<div class="set"><span>本人分の残高<small>口座「${esc(accName(S.pvd.accountId))}」の残高</small></span><b>${esc(fmt(own))}</b></div><div class="set"><span>会社拠出(想定)<small>本人分の${S.pvd.companyRatio}%</small></span><b>${esc(fmt(c))}</b></div><div class="set"><span>満了時の想定額<small>本人分 + 会社拠出。運用益は含みません</small></span><b>${esc(fmt(own+c))}</b></div>`})()+`<button class="set" data-act="epvd"><span>毎月の本人拠出(給料日)<small>基本給 ${esc(fmt(S.pvd.base))} × ${S.pvd.selfRate}% / 会社拠出は本人分の${S.pvd.companyRatio}%で想定</small></span><b>${esc(fmt(pa))}</b></button>`)}
+  ${sec('PVD',(()=>{const own=sum(S.accounts.filter(a=>a.type==='pvd'),a=>bal(a.id)),c=Math.round(own*S.pvd.companyRatio/100);return`<div class="set"><span>本人分の残高<small>口座「${esc(accName(S.pvd.accountId))}」の残高</small></span><b>${esc(fmt(own))}</b></div><div class="set"><span>会社拠出(想定)<small>本人分の${S.pvd.companyRatio}%</small></span><b>${esc(fmt(c))}</b></div><div class="set"><span>満了時の想定額<small>本人分 + 会社拠出。運用益は含みません</small></span><b>${esc(fmt(own+c))}</b></div>`})()+`<button class="set" data-act="pvdadj"><span>PVD元金を調整<small>ステートメントの本人分の額に合わせます</small></span><b>›</b></button><button class="set" data-act="epvd"><span>毎月の本人拠出(給料日)<small>基本給 ${esc(fmt(S.pvd.base))} × ${S.pvd.selfRate}% / 会社拠出は本人分の${S.pvd.companyRatio}%で想定</small></span><b>${esc(fmt(pa))}</b></button>`)}
   ${sec('お気に入り',S.favs.map((f,i)=>`<div class="set"><span>${esc(f.name)}<small>${esc(fmt(f.amount))} · ${esc(catOf(f.type,f.cat)?.name||'')} · ${esc(accName(f.acct))}</small></span><span class="mini"><button data-act="fmv" data-i="${i}" data-d="-1" aria-label="上へ">↑</button><button data-act="fmv" data-i="${i}" data-d="1" aria-label="下へ">↓</button><button data-act="fdel" data-i="${i}" aria-label="削除">×</button></span></div>`).join('')||'<div class="hint" style="margin:0">記録の入力画面で「お気に入りに追加」にチェックすると、ここに並びます。</div>')}
   ${sec('カテゴリー',`<button class="set" data-act="ecat" data-v="expense"><span>支出カテゴリー<small>${S.cats.expense.length}件</small></span><b>›</b></button><button class="set" data-act="ecat" data-v="income"><span>収入カテゴリー<small>${S.cats.income.length}件</small></span><b>›</b></button>`)}
-  ${sec('ロック',`<button class="set" data-act="pinchange"><span>パスコードを変更<small>4桁の数字</small></span><b>›</b></button>${bioOK()?`<button class="set" data-act="biotoggle"><span>指紋で解除<small>${S.lock&&S.lock.cred?'うまくいかないときはパスコードで解除':'オンにすると、まず指紋で解除します'}</small></span><b>${S.lock&&S.lock.cred?'オン':'オフ'}</b></button>`:''}<button class="set" data-act="lock"><span>今すぐロック<small>アプリを1分以上離れると自動でロックします</small></span><b>›</b></button>`)}
+  ${sec('ロック',`<button class="set" data-act="pinchange"><span>パスコードを変更<small>4桁の数字</small></span><b>›</b></button>${bioOK()?`<button class="set" data-act="biotoggle"><span>指紋で解除<small>${S.lock&&S.lock.cred?'うまくいかないときはパスコードで解除':'オンにすると、まず指紋で解除します'}</small></span><b>${S.lock&&S.lock.cred?'オン':'オフ'}</b></button>`:''}<button class="set" data-act="lock"><span>今すぐロック<small>アプリを終了して開き直したときにもロックします</small></span><b>›</b></button>`)}
   ${sec('AIアドバイザー',`<button class="set" data-act="aikey"><span>Gemini APIキー<small>${aiKey()?'設定済み(この端末だけに保存)':'未設定'}</small></span><b>›</b></button><button class="set" data-act="aiprof"><span>私の現状(プロフィール)<small>${S.ai&&S.ai.profile?esc(S.ai.profile.slice(0,30))+(S.ai.profile.length>30?'…':''):'年齢・ビザ・スキルなど。未入力でも使えます'}</small></span><b>›</b></button>`)}
   ${sec('データ',`<div class="hint" style="margin:0 0 10px">保存先: ${ST.mode==='db'?'Claude上のあなた専用の保存領域(他の人には見えません)':'このスマホの中だけ(定期的にファイルへバックアップしてください)'}</div><button class="btn ghost" data-act="fexport">バックアップをファイルに保存</button><button class="btn ghost" data-act="fimport">ファイルから復元</button><button class="btn ghost" data-act="backup">バックアップをコピー</button><button class="btn ghost" data-act="restore">バックアップから復元</button><button class="btn danger" data-act="reset">すべてのデータを消去</button>`)}`;
 }
 // ---------- setup ----------
 function vSetup(){
-    view().innerHTML=`<section class="cover setup"><div class="brand"><b>Baht家計簿</b><span>初期設定</span></div><h1>はじめに、今の資産を入力しましょう</h1><p>あとから設定でいつでも変更できます。</p></section>
+    view().innerHTML=`<section class="cover setup"><div class="brand"><b>Asset Management</b><span>初期設定</span></div><h1>はじめに、今の資産を入力しましょう</h1><p>あとから設定でいつでも変更できます。</p></section>
   <form class="card lift" id="suf">
    <div class="grp">手元のお金</div>
    <div class="grid2"><div class="fld"><label class="lbl" for="su_cash">現金</label><input id="su_cash" inputmode="decimal" placeholder="0"></div><div class="fld"><label class="lbl" for="su_bank">銀行口座</label><input id="su_bank" inputmode="decimal" placeholder="0"></div></div>
@@ -602,7 +682,7 @@ function saveEntry(){
   touchTx(t.date,old);closeSheet();render();toast(e.id?'更新しました':'記録しました');
 }
 function openOther(t){
-  const label={instbill:'分割の請求(元金)',pvd:'PVD拠出',adjust:'残高調整'}[t.type];
+  const label={instbill:'分割の請求(元金)',pvd:'PVD拠出',adjust:acc(t.to)?.type==='pvd'?'PVD元金調整':'残高調整'}[t.type];
   openSheet(`<div class="sh"><h3>${label}</h3><button class="x" data-act="close" aria-label="閉じる">×</button></div>
   <div class="set"><span>${esc(t.item||label)}<small>${esc(t.date)} · ${esc(accName(t.to||t.from))}</small></span><b>${esc(fmt(t.amount,t.type==='adjust'))}</b></div>
   <div class="hint" style="margin-top:12px">${t.type==='instbill'?'締め日に自動で記録された分割の元金です。削除しても分割の残高は戻りません。':'自動または調整で記録された項目です。'}</div>
@@ -614,7 +694,7 @@ function openForm(title,fields,onSave,onDelete){
   FORM={fields,onSave,onDelete};
   openSheet(`<div class="sh"><h3>${esc(title)}</h3><button class="x" data-act="close" aria-label="閉じる">×</button></div>
   ${fields.map((f,i)=>`<div class="fld"><label class="lbl" for="ff${i}">${esc(f.label)}</label>${f.type==='textarea'?`<textarea class="plain" id="ff${i}" placeholder="${esc(f.ph||'')}">${esc(f.value||'')}</textarea>`:f.type==='select'?`<select id="ff${i}">${f.options.map(([v,l])=>`<option value="${esc(v)}"${v===f.value?' selected':''}>${esc(l)}</option>`).join('')}</select>`:
-   `<input id="ff${i}" ${f.type==='money'||f.type==='number'?'inputmode="decimal"':''} type="${f.type==='month'?'month':'text'}" value="${esc(f.type==='money'?inAmt(f.value):f.value??'')}" placeholder="${esc(f.ph||'')}">`}</div>${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`).join('')}
+   `<input id="ff${i}" ${f.type==='money'||f.type==='number'?'inputmode="decimal"':''} type="${f.type==='month'?'month':f.type==='date'?'date':'text'}" value="${esc(f.type==='money'?inAmt(f.value):f.value??'')}" placeholder="${esc(f.ph||'')}">`}</div>${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`).join('')}
   <button class="btn" data-act="fsave">保存</button>${onDelete?'<button class="btn danger" data-act="fdelete">削除</button>':''}`);
 }
 function collectForm(){const o={};FORM.fields.forEach((f,i)=>{const v=$('#ff'+i).value;o[f.k]=f.type==='money'?parseAmt(v):f.type==='number'?Number(v):v.trim()});return o}
@@ -635,12 +715,16 @@ const A={
   close:closeSheet,
   mon:el=>{const k=el.dataset.k,[y,m]=ymP(UI[k]),[ny,nm]=addM(y,m,Number(el.dataset.d));UI[k]=ymStr(ny,nm);UI.open=null;render()},
   st:el=>{UI.st=el.dataset.v;UI.open=null;render()},
-  aiask:()=>{S.ai=S.ai||{};if(S.ai.consent)return aiAsk();
-    $('#dlgs').innerHTML=`<div class="grab"></div><h3 style="margin:4px 0 8px">Geminiに送る内容</h3><p style="font-size:14px;margin:0 0 10px">収支・資産・カード・PVDの集計値、カテゴリー別の支出額、プロフィール欄の文章をGoogleのGemini APIに送ります。品名・メモ・個々の記録は送りません。</p><p class="hint" style="margin:0 0 14px">無料枠では、送った内容と回答がGoogleの製品の改善に使われ、人が読むこともあります。</p><button class="btn" id="dy">同意して送る</button><button class="btn ghost" id="dn">キャンセル</button>`;
-    $('#dlg').classList.add('open');$('#dy').onclick=()=>{$('#dlg').classList.remove('open');S.ai.consent=true;touch(['state']);aiAsk()};$('#dn').onclick=()=>$('#dlg').classList.remove('open')},
+  aiask:()=>aiConsent('consent','収支・資産・カード・PVDの集計値、カテゴリー別の支出額、プロフィール欄の文章をGoogleのGemini APIに送ります。品名・メモ・個々の記録は送りません。',aiAsk),
   aikey:()=>{S.ai=S.ai||{};openForm('Gemini APIキー',[{k:'key',label:'APIキー',type:'text',value:aiKey(),ph:'AIza…',hint:'Google AI Studio(aistudio.google.com)の「Get API key」で作成できます。キーはこのスマホの中だけに保存し、バックアップにも含めません。'},{k:'model',label:'モデル',type:'select',value:S.ai.model||'gemini-flash-latest',options:MODELS,hint:'無料枠で使えるモデルと回数はAI Studioで確認できます。使えないときは自動で別のモデルを試します。'}],
     v=>{try{v.key?localStorage.setItem(AIK,v.key):localStorage.removeItem(AIK)}catch(e){}S.ai.model=v.model;touch(['state'])})},
   aiprof:()=>{S.ai=S.ai||{};openForm('私の現状',[{k:'profile',label:'AIアドバイザーに伝えること',type:'textarea',value:S.ai.profile||'',ph:'例:\n年齢: 38\n国籍・ビザ: 日本 / ノンB・ワークパーミット\n帰国予定: 未定\n職種・スキル・言語: 営業、日本語・英語・タイ語(日常会話)\n副業に使える時間: 週5時間\nリスク許容度: 中'}],v=>{S.ai.profile=v.profile;touch(['state'])})},
+  pterm:el=>{UI.pt=el.dataset.v;vPlan()},
+  addplan:()=>planForm(null),
+  eplan:el=>planForm(S.plans.find(p=>p.id===el.dataset.id)),
+  planask:()=>aiConsent('consentPlan','買い物リスト(品名・予算・時期・必要度・メモ)と、収支・資産・カード・PVDの集計値、プロフィール欄をGoogleのGemini APIに送ります。家計簿の個々の記録は送りません。',planAsk),
+  pvdadj:()=>{const id=S.pvd.accountId,cur=bal(id);openForm('PVD元金を調整',[{k:'amt',label:'本人分の元金(ステートメントの額)',type:'money',value:'',ph:fmt(cur),hint:'今のアプリ上の額との差を「PVD元金調整」として記録します。会社拠出の想定と満了時の想定額も自動で変わります。'},{k:'date',label:'基準日',type:'date',value:today()}],
+    v=>{if(isNaN(v.amt))return toast('金額を入力してください'),false;const d=/^\d{4}-\d{2}-\d{2}$/.test(v.date)?v.date:today(),diff=v.amt-bal(id,d);if(!diff)return toast('差額はありません'),undefined;TX.push({id:uid(),type:'adjust',date:d,amount:diff,to:id,item:'PVD元金調整'});touchTx(d);toast(`PVD元金を ${fmt(diff,true)} 調整しました`)})},
   amon:el=>{UI.am=el.dataset.m;drawTrend()},
   sopen:el=>{UI.open=UI.open===el.dataset.id?null:el.dataset.id;render()},
   edit:el=>{const t=TX.find(x=>x.id===el.dataset.id);if(!t)return;if(['expense','income','transfer'].includes(t.type))openEntry({id:t.id,type:t.type,amount:inAmt(t.amount),cat:t.cat,sub:t.sub||'',from:t.from,to:t.to,date:t.date,item:t.item||'',memo:t.memo||''});else openOther(t)},
@@ -712,7 +796,7 @@ const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-')
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 async function hashPin(pin,salt){try{return b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin)))}catch(e){let x=7;for(const c of salt+':'+pin)x=(x*31+c.charCodeAt(0))|0;return'w'+x}}
 const bioOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
-async function bioRegister(){if(!bioOK())return false;try{const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Baht家計簿'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'baht-kakeibo',displayName:'Baht家計簿'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)return false;S.lock.cred=b64u(c.rawId);touch(['state']);return true}catch(e){return false}}
+async function bioRegister(){if(!bioOK())return false;try{const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Asset Management'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'baht-kakeibo',displayName:'Asset Management'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}});if(!c)return false;S.lock.cred=b64u(c.rawId);touch(['state']);return true}catch(e){return false}}
 async function bioVerify(){if(!bioOK()||!S.lock||!S.lock.cred)return false;try{const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(S.lock.cred)}],userVerification:'required',timeout:60000}});return!!(a&&a.response&&(new Uint8Array(a.response.authenticatorData)[32]&4))}catch(e){return false}}
 const bioOn=()=>!!(S.lock&&S.lock.cred&&bioOK());
 function askUnlock(next){
@@ -764,7 +848,6 @@ const LOCKA={
   pinchange:()=>{PIN.next=()=>render();PIN.buf='';PIN.msg='';PIN.mode='verify';drawPin()},
   biotoggle:async()=>{if(S.lock.cred){S.lock.cred=null;touch(['state']);toast('指紋での解除をオフにしました')}else{const ok=await bioRegister();toast(ok?'指紋を登録しました':'指紋を登録できませんでした')}render()},
 };
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hiddenAt=Date.now();else if(UNLOCKED&&Date.now()-hiddenAt>60000){UNLOCKED=false;$('#pin').classList.remove('open');if(UI.tab!=='entry'){closeSheet();UI.tab='entry';render();scrollTo(0,0)}}});
 Object.assign(A,LOCKA);
 let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 boot();
