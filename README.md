@@ -40,9 +40,3 @@ Settings › Pages › Build and deployment で「Deploy from a branch」、ブ�
 | `manifest.webmanifest` | ホーム画面に追加するための設定 |
 | `sw.js` | オフライン動作のためのService Worker |
 | `icons/` | アプリアイコン |
-
-## 設計の記録
-
-再設計の方針、独立レビューの指摘と判断は [docs/redesign-report.md](docs/redesign-report.md) にあります。
-
-主役の金額の数字には Fraunces(SIL Open Font License 1.1)の数字だけを index.html に内蔵しています。
