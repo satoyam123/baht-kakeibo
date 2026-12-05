@@ -664,7 +664,7 @@ async function aiAsk(){
   AIBUSY=false;drawAI();
 }
 // ---------- shopping plan ----------
-const TERMS={short:['短期','1年以内',12],mid:['中期','1〜5年',36],long:['長期','5年以上',84]};
+const TERMS={short:['短期','1か月以内',1],mid:['中期','1年以内',12],long:['長期','1年以上先',24]};
 const NEEDS={must:'必須',want:'欲しい',nice:'あれば嬉しい'};
 function monthsLeft(p){if(p.due&&/^\d{4}-\d{2}$/.test(p.due)){const[y,m]=ymP(p.due),[ty,tm]=ymP(today());return Math.max(1,(y-ty)*12+(m-tm))}return TERMS[p.term][2]}
 const perMonth=p=>Math.round(p.price/monthsLeft(p));
@@ -707,7 +707,7 @@ const PLANSYS=`あなたは「資産形成プロジェクトの参謀」とし�
 ## 積立の進め方`;
 function planContext(){
   const open=(S.plans||[]).filter(p=>!p.done);
-  const L=[aiContext(),'# 将来の買い物リスト(アプリが計算済み。月額 = 価格 ÷ 残り月数。時期未定は短期12か月・中期36か月・長期84か月で計算)'];
+  const L=[aiContext(),'# 将来の買い物リスト(アプリが計算済み。月額 = 価格 ÷ 残り月数。時期未定は短期1か月・中期12か月・長期24か月で計算)'];
   Object.entries(TERMS).forEach(([k,[n,r]])=>{const ps=open.filter(p=>p.term===k);L.push(`## ${n}(${r}): 合計 ${fmt(sum(ps,p=>p.price))}`);ps.forEach(p=>L.push(`- ${p.name}: ${fmt(p.price)} / 必要度 ${NEEDS[p.need]} / 時期 ${p.due||'未定'}(残り${monthsLeft(p)}か月) / 必要な積立 月${fmt(perMonth(p))}${p.memo?' / メモ: '+p.memo:''}`))});
   L.push(`- すべてを予定どおり買うための積立合計: 月${fmt(sum(open,perMonth))}`);
   return L.join('\n');
